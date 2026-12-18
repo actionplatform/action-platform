@@ -247,7 +247,9 @@ class AgentHookTest(unittest.TestCase):
         gone.rmdir()
         self.hook("stop", payload)
 
-        self.assertEqual(self.sent[-1], ("POST", f"{BASE}/s1/close", {"status": "done"}))
+        self.assertEqual(
+            self.sent[-1], ("POST", f"{BASE}/s1/close", {"status": "done"})
+        )
 
     def test_a_second_start_of_the_same_run_opens_nothing(self):
         payload = {"session_id": "abc", "cwd": str(self.tmp)}
