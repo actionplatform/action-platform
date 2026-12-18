@@ -108,7 +108,7 @@ def _open(payload: dict[str, Any], app_: str | None, state: Path) -> None:
     }
     made = remote.create_agent_session(project_id, app_id, body, org)
     state.write_text(
-        json.dumps({"session": made.id, "app": app_, "cwd": str(cwd)}),
+        json.dumps({"session": made.id, "app": app_ or app_id, "cwd": str(cwd)}),
         encoding="utf-8",
     )
 
@@ -126,7 +126,9 @@ def _stop(payload: dict[str, Any], status: str) -> None:
 
         return
 
-    with contextlib.chdir(kept.get("cwd") or Path.cwd()):
+    cwd = Path(kept.get("cwd") or Path.cwd())
+
+    with contextlib.chdir(cwd if cwd.is_dir() else Path.cwd()):
         remote, project_id, app_id, org = _target(kept.get("app"))
 
     remote.close_agent_session(

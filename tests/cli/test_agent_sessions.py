@@ -238,6 +238,19 @@ class AgentHookTest(unittest.TestCase):
             ],
         )
 
+    def test_stop_closes_the_session_after_its_directory_is_gone(self):
+        gone = self.tmp / "gone"
+        gone.mkdir()
+        payload = {"session_id": "abc", "cwd": str(gone)}
+
+        self.hook("start", payload)
+        gone.rmdir()
+        self.hook("stop", payload)
+
+        self.assertEqual(
+            self.sent[-1], ("POST", f"{BASE}/s1/close", {"status": "done"})
+        )
+
     def test_a_second_start_of_the_same_run_opens_nothing(self):
         payload = {"session_id": "abc", "cwd": str(self.tmp)}
 
