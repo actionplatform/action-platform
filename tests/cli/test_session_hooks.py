@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from action_platform import __version__
 from action_platform.cli import session_hooks
+from action_platform.cli.commands import agent_hook
 from action_platform.cli.setup import app
 
 OTHER = {"type": "command", "command": "echo hi"}
@@ -148,6 +149,14 @@ class SessionHooksTest(unittest.TestCase):
             "opted out: yes",
             runner.invoke(app, ["agent-sessions", "hook", "status"]).output,
         )
+
+    def test_start_opens_nothing_when_opted_out(self):
+        session_hooks.opt_out()
+
+        with mock.patch("action_platform.cli.commands.agent_hook._open") as opened:
+            agent_hook._start({"session_id": "s"}, None)
+
+        opened.assert_not_called()
 
 
 if __name__ == "__main__":

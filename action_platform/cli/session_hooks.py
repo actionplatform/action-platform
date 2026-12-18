@@ -221,6 +221,14 @@ def opt_out() -> None:
     _save_marker(opted_out=True)
 
 
+def disabled() -> bool:
+    """Whether the user opted out with AP_NO_AGENT_HOOKS=1 or `hook uninstall`."""
+    try:
+        return os.environ.get(OPT_OUT_ENV) == "1" or bool(_marker().get("opted_out"))
+    except Exception:
+        return False
+
+
 def _logged_in() -> bool:
     return bool(os.environ.get("AP_TOKEN")) or credentials.path().is_file()
 

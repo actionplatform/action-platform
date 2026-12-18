@@ -69,7 +69,7 @@ def title_of(branch: str | None, issue: str | None) -> str:
 def _start(payload: dict[str, Any], app_: str | None) -> None:
     state = _state_file(payload)
 
-    if state is None:
+    if state is None or session_hooks.disabled():
         return
 
     STATE.mkdir(parents=True, exist_ok=True)
