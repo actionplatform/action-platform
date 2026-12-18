@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.104.0 — 2026-12-18
+
+### Features
+- **cli:** skip hook start when agent hooks are opted out (#2357) (#2358)
+- **live:** dynamic task steps (#2343) (#2349)
+
+### Bug Fixes
+- **api:** write release rows in tag order to avoid sync deadlock (#2354) (#2355)
+- **api:** free the request connection before the CI pages read the app config (#2350)
+- **api:** upsert CI runs with one conflict-safe insert (#2347)
+
+### Chores
+- **api:** pin action-platform 0.103.0 (#2333) (#2335)
+
 ## v0.103.0 — 2026-12-17
 
 ### Features
