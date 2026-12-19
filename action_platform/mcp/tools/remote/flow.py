@@ -246,7 +246,7 @@ def register(mcp: Any, remote: Remote) -> None:
         slug: BranchSlug = None,
         session_id: SessionId = None,
     ) -> schemas.BranchStarted:
-        """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it. Needs app.flow."""
+        """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it. A failure after the push still answers the branch with a `warning`; one before it says nothing was pushed. Needs app.flow."""
         return remote.start_branch(id, kind, code, slug, True, **in_session(session_id))
 
     @tool(

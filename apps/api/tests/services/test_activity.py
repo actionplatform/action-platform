@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from unittest import mock
 
 from action_platform.testing.fixtures import git
@@ -83,6 +84,53 @@ class FlowTest(ApiCase):
         self.assertTrue(body["pushed"])
         self.assertIn("snapshot broke", body["warning"])
         self.assertIn("feature/8-late", git(self.repo, "branch", "--list"))
+
+    def test_start_branch_with_git_failing_after_the_push_returns_the_branch(self):
+        from action_platform.core.flow.local.repository import Repository
+
+        id = self.add_app()
+        push = Repository.push_upstream
+
+        def pushed_then_failed(repo, branch, remote="origin"):
+            push(repo, branch, remote)
+
+            raise subprocess.CalledProcessError(1, ["git"], "", "lost the answer")
+
+        with mock.patch.object(Repository, "push_upstream", pushed_then_failed):
+            res = self.client.post(
+                f"/api/apps/{id}/branches",
+                json={"kind": "feature", "code": "55", "slug": "late"},
+            )
+
+        self.assertEqual(res.status_code, 201, res.text)
+        body = res.json()
+        self.assertEqual(body["branch"], "feature/55-late")
+        self.assertEqual(body["base"], "main")
+        self.assertTrue(body["pushed"])
+        self.assertIn("after the push", body["warning"])
+        self.assertIn("lost the answer", body["warning"])
+        self.assertEqual(
+            self.client.get(f"/api/apps/{id}").json()["branch"], "feature/55-late"
+        )
+
+    def test_start_branch_with_git_failing_before_the_push_says_nothing_was_pushed(
+        self,
+    ):
+        from action_platform.core.flow.local.repository import Repository
+
+        id = self.add_app()
+        failure = subprocess.CalledProcessError(1, ["git"], "", "push refused")
+
+        with mock.patch.object(Repository, "push_upstream", side_effect=failure):
+            res = self.client.post(
+                f"/api/apps/{id}/branches",
+                json={"kind": "feature", "code": "56", "slug": "early"},
+            )
+
+        self.assertEqual(res.status_code, 502, res.text)
+        self.assertIn("nothing was pushed", res.text)
+        self.assertIn("push refused", res.text)
+        self.assertNotIn("feature/56-early", git(self.repo, "branch", "--list"))
 
     def test_start_branch_failing_before_the_push_leaves_nothing(self):
         id = self.add_app()
