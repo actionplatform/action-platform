@@ -1,7 +1,5 @@
 """The organization's secret connections and the backends installed plugins provide. No body carries a value or a key."""
 
-from datetime import datetime
-
 from pydantic import BaseModel, Field
 
 from app.schemas.common import UtcDateTime
@@ -50,7 +48,7 @@ class ConnectionView(BaseModel):
     is_default: bool
     state: str
     detail: str
-    checked_at: datetime | None
+    checked_at: UtcDateTime | None
     created_at: UtcDateTime
     updated_at: UtcDateTime
 

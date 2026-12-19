@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from action_platform.remote.schemas.base import Open, UtcDateTime
+from action_platform.remote.schemas.base import MaybeUtcDateTime, Open, UtcDateTime
 
 
 class SecretScopeRow(Open):
@@ -70,7 +70,7 @@ class SecretConnectionRow(Open):
     is_default: bool
     state: str
     detail: str
-    checked_at: datetime | None = None
+    checked_at: MaybeUtcDateTime = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
 

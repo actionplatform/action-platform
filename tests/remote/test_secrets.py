@@ -80,3 +80,42 @@ class RuntimeTokenNetworksTest(unittest.TestCase):
 
         self.assertEqual(issued.allowed_cidrs, ["10.0.0.0/8"])
         self.assertEqual(remote.sent[0][2]["allowed_cidrs"], ["10.0.0.0/8"])
+
+
+CONNECTION = {
+    "id": "c1",
+    "plugin": "aws-ssm",
+    "name": "Main",
+    "account": "",
+    "region": "",
+    "role": "",
+    "options": {},
+    "is_default": True,
+    "state": "connected",
+    "detail": "",
+    "created_at": "2026-12-01T00:00:00",
+    "updated_at": "2026-12-01T00:00:00",
+}
+
+
+class SecretConnectionsTest(unittest.TestCase):
+    def setUp(self):
+        self.remote = Recorded()
+
+    def listed(self, checked_at: object) -> dict:
+        self.remote.answer = {
+            "items": [{**CONNECTION, "checked_at": checked_at}],
+            "backends": [],
+        }
+
+        return self.remote.secret_connections().model_dump(mode="json")["items"][0]
+
+    def test_a_naive_checked_at_reads_as_utc(self):
+        self.assertEqual(
+            self.listed("2026-12-01T10:00:00")["checked_at"],
+            "2026-12-01T10:00:00Z",
+        )
+
+    def test_a_checked_at_that_is_not_a_date_reads_as_none(self):
+        for legacy in ("", "never", 0):
+            self.assertIsNone(self.listed(legacy)["checked_at"])
