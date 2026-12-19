@@ -289,6 +289,46 @@ class RuntimeOverlayTest(TempCase):
         )
 
 
+class UnsetCiOverlayTest(TempCase):
+    def test_an_overlay_names_apps_configure_when_ci_is_none(self):
+        import json
+
+        from action_platform.core.exception import TemplateError
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        overlay = root / "cloud" / "lambda"
+        (overlay / "{{cookiecutter.project_slug}}").mkdir(parents=True)
+        (overlay / "cookiecutter.json").write_text(
+            json.dumps(
+                {
+                    "project_name": "x",
+                    "project_slug": "x",
+                    "ci": ["github", "gitlab", "jenkins"],
+                }
+            ),
+            encoding="utf-8",
+        )
+        (overlay / "{{cookiecutter.project_slug}}" / "file.txt").write_text(
+            "x\n", encoding="utf-8"
+        )
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nci = "none"\n',
+            encoding="utf-8",
+        )
+
+        with self.assertRaises(TemplateError) as raised:
+            apply_cloud(root, Cloud("lambda", root=root), project, record=False)
+
+        message = str(raised.exception)
+        self.assertIn("apps_configure", message)
+        self.assertIn("github, gitlab, jenkins", message)
+        self.assertFalse((project / "file.txt").exists())
+
+
 class PlainOverlayTest(TempCase):
     def test_an_overlay_without_cookiecutter_is_copied_as_is(self):
         from action_platform.core.scaffold.catalog import Cloud

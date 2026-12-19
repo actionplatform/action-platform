@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -104,6 +105,22 @@ def _set_owner(manifest: Manifest, context: dict, slug: str) -> None:
         )
 
 
+def require_ci_choice(spec: Path, meta: dict) -> None:
+    """Refuse an overlay whose `ci` choice the project's `[project] ci` is not one of, naming apps_configure as the way to set it."""
+    try:
+        choices = json.loads(spec.read_text(encoding="utf-8")).get("ci")
+    except (OSError, ValueError):
+        return
+
+    ci = meta.get("ci", "github")
+
+    if isinstance(choices, list) and ci not in choices:
+        raise TemplateError(
+            f'[project] ci is "{ci}" but the overlay supports {", ".join(choices)}: '
+            "set it first with apps_configure (ci = ...), then apply the cloud again"
+        )
+
+
 def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) -> Path:
     """Overlay `cloud` onto an existing project directory and, unless `record` is off, record it as its deploy target in platform.toml, with what the target kind sets for this project (an image, the workflow that publishes it)."""
     meta = Manifest.of(project).project
@@ -127,6 +144,7 @@ def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) ->
     renderer = TemplateRenderer()
 
     if (root / cloud.directory / "cookiecutter.json").exists():
+        require_ci_choice(root / cloud.directory / "cookiecutter.json", meta)
         renderer.overlay(
             root,
             cloud.directory,
