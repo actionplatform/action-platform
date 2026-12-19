@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.127.0 — 2026-12-19
+
+### Features
+- **api:** count what each enabled service keeps (#2440) (#2442)
+
+### Bug Fixes
+- **api:** skip release writes when nothing changed (#2448)
+
 ## v0.126.0 — 2026-12-19
 
 ### Features
