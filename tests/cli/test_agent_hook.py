@@ -109,7 +109,7 @@ class HookCase(unittest.TestCase):
         if not folder.is_dir():
             return []
 
-        return [json.loads(f.read_text()) for f in sorted(folder.glob("*.json"))]
+        return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json"))]
 
 
 class AppSessionTest(HookCase):
@@ -262,7 +262,7 @@ class ProfilesTest(unittest.TestCase):
 
         for name in ("stackin", "beta"):
             (root / name).mkdir()
-            (root / name / "credentials.json").write_text("{}")
+            (root / name / "credentials.json").write_text("{}", encoding="utf-8")
 
         (root / "plugins").mkdir()
         (root / "empty").mkdir()
