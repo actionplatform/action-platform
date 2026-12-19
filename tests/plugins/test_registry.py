@@ -398,6 +398,63 @@ class PlainOverlayTest(TempCase):
             ],
         )
 
+    def test_a_cloud_keeps_the_dockerfile_the_app_already_has(self):
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "docker").mkdir(parents=True)
+        (root / "cloud" / "docker" / "Dockerfile").write_text(
+            "FROM scratch\n", encoding="utf-8"
+        )
+        (root / "cloud" / "docker" / ".dockerignore").write_text(
+            ".git\n", encoding="utf-8"
+        )
+        (root / "cloud" / "docker" / "DEPLOY.md").write_text(
+            "# docker\n", encoding="utf-8"
+        )
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n',
+            encoding="utf-8",
+        )
+        (project / "Dockerfile").write_text("FROM python:3.12\n", encoding="utf-8")
+
+        apply_cloud(root, Cloud("docker", root=root), project, record=False)
+
+        self.assertEqual(
+            (project / "Dockerfile").read_text(encoding="utf-8"), "FROM python:3.12\n"
+        )
+        self.assertEqual(
+            (project / ".dockerignore").read_text(encoding="utf-8"), ".git\n"
+        )
+        self.assertEqual(
+            (project / "DEPLOY.md").read_text(encoding="utf-8"), "# docker\n"
+        )
+
+    def test_a_cloud_brings_its_dockerfile_when_the_app_has_none(self):
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "docker").mkdir(parents=True)
+        (root / "cloud" / "docker" / "Dockerfile").write_text(
+            "FROM scratch\n", encoding="utf-8"
+        )
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n',
+            encoding="utf-8",
+        )
+
+        apply_cloud(root, Cloud("docker", root=root), project, record=False)
+
+        self.assertEqual(
+            (project / "Dockerfile").read_text(encoding="utf-8"), "FROM scratch\n"
+        )
+
     def test_an_overlay_can_leave_the_deploy_table_alone(self):
         from action_platform.core.scaffold.catalog import Cloud
         from action_platform.core.scaffold.scaffolder import apply_cloud

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Collection
 from pathlib import Path
 
 from action_platform.core import extensions
@@ -174,25 +175,37 @@ class TemplateRenderer:
 
         return Path(outcome["project"])
 
-    def overlay(self, repo: Path, directory: str, project: Path, context: dict) -> None:
-        """Render a cookiecutter overlay with the project's own name as `project_slug` — not the directory it happens to live in, which on the platform is a registry id — and lay the files over the project."""
+    def overlay(
+        self,
+        repo: Path,
+        directory: str,
+        project: Path,
+        context: dict,
+        keep: Collection[str] = (),
+    ) -> None:
+        """Render a cookiecutter overlay with the project's own name as `project_slug` — not the directory it happens to live in, which on the platform is a registry id — and lay the files over the project, except the `keep` paths the project already has."""
         slug = context["project_name"]
 
         with tempfile.TemporaryDirectory(prefix="ap-overlay-") as tmp:
             rendered = self.render(
                 repo, directory, Path(tmp), {**context, "project_slug": slug}
             )
-            self.copy(rendered, project)
+            self.copy(rendered, project, keep)
 
     @staticmethod
-    def copy(source: Path, project: Path) -> None:
-        """A plain overlay — no cookiecutter.json — is copied as it is, file over file."""
+    def copy(source: Path, project: Path, keep: Collection[str] = ()) -> None:
+        """A plain overlay — no cookiecutter.json — is copied as it is, file over file; a `keep` path (relative, POSIX) the project already has stays the project's."""
         check_tree(source)
 
         for item in source.rglob("*"):
             if not item.is_file():
                 continue
 
-            target = project / item.relative_to(source)
+            relative = item.relative_to(source)
+            target = project / relative
+
+            if relative.as_posix() in keep and target.exists():
+                continue
+
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(item, target)

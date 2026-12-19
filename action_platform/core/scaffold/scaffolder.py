@@ -17,6 +17,8 @@ from action_platform.core.scaffold.publisher import SourceCredentialsLike, push_
 from action_platform.core.scaffold.renderer import TemplateRenderer, check_tree
 from action_platform.core.wiring import slot, wired
 
+APP_OWNED = frozenset({"Dockerfile", ".dockerignore"})
+
 
 def generate_project(
     repo: Path,
@@ -157,9 +159,10 @@ def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) ->
                 "ci": meta.get("ci", "github"),
                 "runtime": meta.get("runtime", ""),
             },
+            keep=APP_OWNED,
         )
     else:
-        renderer.copy(root / cloud.directory, project)
+        renderer.copy(root / cloud.directory, project, keep=APP_OWNED)
 
     if record:
         manifest = Manifest.of(project)
