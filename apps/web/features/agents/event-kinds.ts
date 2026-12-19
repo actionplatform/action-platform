@@ -3,12 +3,16 @@ import {
   CircleCheck,
   CircleDot,
   CircleX,
+  Eye,
   FileText,
   FlaskConical,
+  Flag,
   GitBranch,
   GitCommit,
   GitPullRequest,
   LoaderCircle,
+  OctagonAlert,
+  Scale,
   Upload,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +30,10 @@ const KIND: Record<string, string> = {
   ci_run: "CI run",
   test_result: "Tests",
   note: "Note",
+  milestone: "Milestone",
+  review: "Review",
+  decision: "Decision",
+  blocker: "Blocker",
 };
 
 const ICON: Record<string, LucideIcon> = {
@@ -39,6 +47,10 @@ const ICON: Record<string, LucideIcon> = {
   issue_created: CircleDot,
   test_result: FlaskConical,
   note: FileText,
+  milestone: Flag,
+  review: Eye,
+  decision: Scale,
+  blocker: OctagonAlert,
 };
 
 const LINK: Record<string, string> = {

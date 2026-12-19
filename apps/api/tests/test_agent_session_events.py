@@ -199,6 +199,19 @@ class SessionEventsTest(CloneFreeCase):
             [("test_result", "pytest"), ("note", "Kept axios 1.x")],
         )
 
+    def test_a_client_records_milestones_reviews_decisions_and_blockers(self):
+        kinds = ["milestone", "review", "decision", "blocker"]
+
+        for kind in kinds:
+            res = self.client.post(
+                f"{SESSIONS}/{self.agent}/events",
+                json={"kind": kind, "title": f"A {kind}"},
+                headers=self.h(),
+            )
+            self.assertEqual(res.status_code, 201, res.text)
+
+        self.assertEqual([e["kind"] for e in self.timeline()], kinds)
+
     def test_the_activity_feed_carries_sessions_and_their_events(self):
         self.issue(session_id=self.agent)
         activity = "/api/v1/projects/p1/apps/a1/activity"

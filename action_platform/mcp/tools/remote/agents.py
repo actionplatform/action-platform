@@ -170,8 +170,18 @@ def register(mcp: Any, remote: Remote) -> None:
         id: SessionId,
         app: AppId,
         kind: Annotated[
-            Literal["ci_run", "test_result", "note"],
-            Field(description="A CI run it follows, a test result or a decision note"),
+            Literal[
+                "ci_run",
+                "test_result",
+                "note",
+                "milestone",
+                "review",
+                "decision",
+                "blocker",
+            ],
+            Field(
+                description="A CI run it follows, a test result, a note, a milestone, a review, a decision or a blocker"
+            ),
         ],
         title: Annotated[str, Field(description="One line, at most 200 characters")],
         status: Annotated[
@@ -184,7 +194,7 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None, Field(description="A link to the run or the result")
         ] = None,
     ) -> schemas.AgentSessionEvent:
-        """Record a CI run, a test result or a decision note on an open session. Needs app.flow; only the person who opened it, or a maintainer, records on it."""
+        """Record a CI run, a test result, a note, a milestone, a review, a decision or a blocker on an open session. Needs app.flow; only the person who opened it, or a maintainer, records on it."""
         project_id, app_id, org = target(remote, app)
         body = {
             k: v
