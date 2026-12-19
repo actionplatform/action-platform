@@ -12,6 +12,7 @@ from app.modules.agents.services.sessions import (
     Target,
 )
 from app.modules.agents.services.settings import AgentSettingsService
+from app.modules.agents.services.sweep import SessionSweep
 from app.modules.agents.services.visibility import Lens
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "App",
     "Lens",
     "Project",
+    "SessionSweep",
     "SessionsService",
     "Target",
 ]

@@ -16,6 +16,8 @@ The platform does not run the agents. They keep running on the developer's machi
 
 `running` and `waiting` are open; `done`, `cancelled` and `failed` are closed. A closed session cannot change or close again (`409`).
 
+A `running` session with no activity for 10 minutes closes by itself as `done`, with the summary and a timeline note `closed automatically after 10 minutes without activity`. Any change or recorded event counts as activity and restarts the 10 minutes; `waiting` sessions and closed ones are left alone. A worker job checks every minute, and every read of the sessions applies the same rule.
+
 ## Who may do what
 
 | Action | Needs |
