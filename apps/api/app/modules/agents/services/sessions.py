@@ -34,8 +34,10 @@ FLOW = (
     "issue_created",
 )
 KINDS = (*FLOW, *RECORDED)
-IDLE = timedelta(hours=12)
-EXPIRED = "closed automatically: no activity for 12h"
+IDLE = timedelta(minutes=10)
+IDLE_LABEL = "10 minutes"
+EXPIRED = f"closed automatically after {IDLE_LABEL} without activity"
+EXPIRING = ("running",)
 
 
 @dataclass(frozen=True)
@@ -61,13 +63,22 @@ class SessionsService:
     def expire(
         self, organization_id: str | None = None, app_id: str | None = None
     ) -> int:
-        """Close as `cancelled` every open session with no change nor event for 12 hours, in one organization or app when given."""
+        """Close as `done` every `running` session with no change nor event for `IDLE`, in one organization or app when given, with a note saying so."""
         moment = now()
-        rows = self.store.stale(OPEN, moment - IDLE, organization_id, app_id)
+        rows = self.store.stale(EXPIRING, moment - IDLE, organization_id, app_id)
 
         for row in rows:
+            self.events.add(
+                {
+                    "session_id": row.id,
+                    "app_id": row.app_id,
+                    "actor_id": None,
+                    "kind": "note",
+                    "title": EXPIRED,
+                }
+            )
             self.store.update(
-                row, {"status": "cancelled", "summary": EXPIRED, "closed_at": moment}
+                row, {"status": "done", "summary": EXPIRED, "closed_at": moment}
             )
 
         return len(rows)

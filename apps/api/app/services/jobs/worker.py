@@ -22,6 +22,7 @@ from app.core.auth.secrets import Secrets
 from app.core.db.database import Database
 from app.core.db.models import Job
 from app.core.shared.clock import now
+from app.modules.agents import AgentJob, SessionSweep
 from app.modules.events import watch_changes
 from app.modules.governance import ApprovalJob, ApprovalSweep
 from app.modules.live import LiveJob, LivePrune, OfflineSweep
@@ -73,6 +74,7 @@ FIRST_SECURITY_SWEEP = timedelta(minutes=30)
 FIRST_CHECK_SWEEP = timedelta(minutes=10)
 FIRST_HEALTH_SWEEP = timedelta(minutes=1)
 FIRST_RETENTION_SWEEP = timedelta(hours=1)
+FIRST_SESSION_SWEEP = timedelta(minutes=1)
 SANDBOX_CHECK_EVERY = 60.0
 FOLLOWERS = 16
 
@@ -173,6 +175,9 @@ class Worker:
         if not once and LiveJob.PRUNE in wanted:
             self._schedule_live(LivePrune, "live prune")
 
+        if not once and AgentJob.SWEEP in wanted:
+            self._schedule_session_sweep()
+
         with self.beating(wanted):
             if concurrency <= 1:
                 return self._run_serial(interval, once, wanted)
@@ -248,6 +253,12 @@ class Worker:
             schedule(self.database, self.queue).schedule(timedelta(0))
         except Exception:
             log.warning("%s not scheduled", name, exc_info=True)
+
+    def _schedule_session_sweep(self) -> None:
+        try:
+            SessionSweep(self.database, self.queue).schedule(FIRST_SESSION_SWEEP)
+        except Exception:
+            log.warning("agent sessions sweep not scheduled", exc_info=True)
 
     def _schedule_retention_sweep(self) -> None:
         try:

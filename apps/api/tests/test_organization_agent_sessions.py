@@ -1,4 +1,4 @@
-"""Agent sessions of the organization alone: no app, real times kept, own-or-admin visibility, never another organization's, and idle sessions closed after 12 hours."""
+"""Agent sessions of the organization alone: no app, real times kept, own-or-admin visibility, never another organization's, and idle sessions closed after 10 minutes."""
 
 from __future__ import annotations
 
@@ -43,12 +43,14 @@ class OrganizationSessionsCase(RoleCase):
         with self.app.state.db.session() as s:
             s.get(AgentSession, session_id).actor_id = "someone-else"
 
-    def age(self, session_id: str, hours: int) -> None:
+    def age(self, session_id: str, minutes: int) -> None:
         from app.core.shared.clock import now
         from app.modules.agents.models import AgentSession
 
         with self.app.state.db.session() as s:
-            s.get(AgentSession, session_id).updated_at = now() - timedelta(hours=hours)
+            s.get(AgentSession, session_id).updated_at = now() - timedelta(
+                minutes=minutes
+            )
 
 
 class LifecycleTest(OrganizationSessionsCase):
@@ -199,14 +201,16 @@ class IsolationTest(OrganizationSessionsCase):
 
 
 class ExpiryTest(OrganizationSessionsCase):
-    def test_an_idle_organization_session_closes_as_cancelled(self):
+    def test_an_idle_organization_session_closes_as_done(self):
         made = self.open()
-        self.age(made["id"], 13)
+        self.age(made["id"], 11)
 
         got = self.client.get(f"{BASE}/{made['id']}", headers=self.h()).json()
 
-        self.assertEqual(got["status"], "cancelled")
-        self.assertEqual(got["summary"], "closed automatically: no activity for 12h")
+        self.assertEqual(got["status"], "done")
+        self.assertEqual(
+            got["summary"], "closed automatically after 10 minutes without activity"
+        )
         self.assertIsNotNone(got["closed_at"])
 
     def test_an_idle_app_session_closes_on_list(self):
@@ -216,15 +220,54 @@ class ExpiryTest(OrganizationSessionsCase):
         fresh = self.client.post(
             APP, json={"provider": "codex", "title": "y"}, headers=self.h()
         ).json()
-        self.age(made["id"], 13)
-        self.age(fresh["id"], 11)
+        self.age(made["id"], 11)
+        self.age(fresh["id"], 9)
 
         rows = {
             r["id"]: r for r in self.client.get(APP, headers=self.h()).json()["items"]
         }
 
-        self.assertEqual(rows[made["id"]]["status"], "cancelled")
+        self.assertEqual(rows[made["id"]]["status"], "done")
         self.assertEqual(rows[fresh["id"]]["status"], "running")
+
+    def test_the_idle_close_leaves_a_note_on_the_timeline(self):
+        made = self.open()
+        self.age(made["id"], 11)
+
+        got = self.client.get(f"{BASE}/{made['id']}/events", headers=self.h()).json()[
+            "items"
+        ]
+
+        self.assertEqual(
+            [(e["kind"], e["title"]) for e in got],
+            [("note", "closed automatically after 10 minutes without activity")],
+        )
+
+    def test_recording_activity_keeps_a_session_open(self):
+        made = self.open()
+        self.age(made["id"], 9)
+        self.client.post(
+            f"{BASE}/{made['id']}/events",
+            json={"kind": "note", "title": "still here"},
+            headers=self.h(),
+        )
+
+        got = self.client.get(f"{BASE}/{made['id']}", headers=self.h()).json()
+
+        self.assertEqual(got["status"], "running")
+
+    def test_a_closed_session_is_not_touched(self):
+        made = self.open()
+        self.client.post(
+            f"{BASE}/{made['id']}/close",
+            json={"status": "failed", "summary": "broke"},
+            headers=self.h(),
+        )
+        self.age(made["id"], 60)
+
+        got = self.client.get(f"{BASE}/{made['id']}", headers=self.h()).json()
+
+        self.assertEqual((got["status"], got["summary"]), ("failed", "broke"))
 
     def test_the_sweep_closes_idle_sessions_everywhere(self):
         from app.modules.agents import SessionsService

@@ -100,7 +100,6 @@ class RetentionSweepTest(GateCase):
                 "job_log": 1,
                 "host_responses": 1,
                 "platform_events": 1,
-                "agent_sessions_expired": 0,
             },
         )
         self.assertEqual(jobs, {"old-deployed", "old-failed", "recent-done"})

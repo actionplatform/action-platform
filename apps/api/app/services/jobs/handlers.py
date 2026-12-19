@@ -24,6 +24,7 @@ from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
+from app.modules.agents.jobs import register_jobs as register_agents_jobs
 from app.modules.governance import (
     ApprovalRequests,
     FreezesService,
@@ -1812,3 +1813,4 @@ register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)
 register_governance_jobs()
 register_live_jobs()
+register_agents_jobs()
