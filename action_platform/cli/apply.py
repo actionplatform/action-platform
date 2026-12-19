@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import click
 import typer
 
 YES = typer.Option(
@@ -21,6 +20,6 @@ DRY_RUN = typer.Option(
 def confirmed(yes: bool, dry_run: bool) -> bool:
     """`yes`, once `--dry-run` is known not to contradict it."""
     if yes and dry_run:
-        raise click.UsageError("--dry-run and --yes are opposites: give one")
+        raise typer.BadParameter("--dry-run and --yes are opposites: give one")
 
     return yes

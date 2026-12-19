@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest import mock
 
 from action_platform.plugins.installer import PipInstaller
 from action_platform.testing.fixtures import TempCase
@@ -37,3 +38,34 @@ class UninstallFromTargetTest(TempCase):
 
         self.assertTrue((target / "data").exists())
         self.assertFalse((root / "link").exists())
+
+
+class PipArgumentsTest(TempCase):
+    def run_install(self, **options):
+        with mock.patch("subprocess.run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            PipInstaller(**options).install("apx-x==1.0")
+
+        return run.call_args.args[0]
+
+    def test_global_pip_flags_come_before_the_subcommand(self):
+        command = self.run_install()
+
+        self.assertLess(
+            command.index("--disable-pip-version-check"), command.index("install")
+        )
+        self.assertEqual(command[-2:], ["--", "apx-x==1.0"])
+
+    def test_only_the_requirement_follows_the_separator(self):
+        command = self.run_install(target="/tmp/plugins")
+
+        self.assertEqual(command[command.index("--") + 1 :], ["apx-x==1.0"])
+
+    def test_a_failing_pip_raises(self):
+        from action_platform.plugins.registry import PluginError
+
+        with mock.patch("subprocess.run") as run:
+            run.return_value = mock.Mock(returncode=1, stdout="", stderr="boom")
+
+            with self.assertRaises(PluginError):
+                PipInstaller().install("apx-x")

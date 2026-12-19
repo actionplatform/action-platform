@@ -86,7 +86,7 @@ class PipInstaller:
 
     def run(self, *args: str) -> str:
         result = subprocess.run(
-            [sys.executable, "-m", "pip", *args, "--disable-pip-version-check"],
+            [sys.executable, "-m", "pip", "--disable-pip-version-check", *args],
             capture_output=True,
             encoding="utf-8",
             errors="replace",

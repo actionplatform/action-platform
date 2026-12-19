@@ -60,7 +60,7 @@ def platform(monkeypatch):
 
 
 def run(*args: str):
-    return CliRunner(mix_stderr=False).invoke(app, list(args))
+    return CliRunner().invoke(app, list(args))
 
 
 def hidden(kind: str, name: str) -> bool:
