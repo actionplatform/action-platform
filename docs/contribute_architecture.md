@@ -40,30 +40,42 @@ action_platform/
   core/
     manifest/     Manifest: platform.toml as an object (project, source_host, services; rename, set_owner, set_description, set_source_host, set_deploy_target, set_service)
     scaffold/     sources (TemplateSource, LocalTemplateStore: checkouts), catalog (Matrix, Leaf, Cloud, Service, load_matrix), language (LanguageDetector), renderer (TemplateRenderer: cookiecutter and plain overlays, which templates are trusted with hooks, the symlink check), sandbox (the process a template renders in: no credentials in its environment, sandboxed Jinja), scaffolder (Scaffolder: generate, apply_cloud, apply_service, push), publisher (Publisher: git init, first commit, remote, push), installer (Installer: plan/apply)
-    flow/         repository (Repository: every git command on one clone, composed from repo/ — runner (injectable GitRunner), branches, history, tags, remotes, sync: follow_remote, stashed), workflow (GitFlow: audit, start, propose, open_pr, install_hooks), hooks (the hook shims and what pre-commit, commit-msg and pre-push check), gitflow (the rules as pure functions), git (ref/url policy, per-request credentials)
-    release/      versioning (Version, VersionFiles), changelog, components, release (Releaser: plan → apply), deploy (Deployer), readiness (Readiness: can a release reach a scope)
+    flow/         repository (Repository: every git command on one clone, composed from repo/ — runner (injectable GitRunner), branches, history, tags, remotes, sync: follow_remote, stashed), local/ and hosted/ (git-flow on a working copy and asked of a remote without a clone), workflow (GitFlow: audit, start, propose, open_pr, install_hooks), hooks (the hook shims and what pre-commit, commit-msg and pre-push check), gitflow (the rules as pure functions), git (ref/url policy, per-request credentials), protection (git-flow enforced on the code host), stages (where an app stands in the flow), sync (whether develop holds what the stable branch has), waiting (how a check that is not green is told)
+    release/      versioning (Version, VersionFiles), changelog, components, release (Releaser: plan → apply), hosted (a release cut through the code host's API, without a clone), landing (how a release reaches a protected branch), promotions, notes (release notes), deploy (Deployer), readiness (Readiness: can a release reach a scope)
     service_access/  access on the services a team uses: AccessProvider and Directory (the contracts), the mapping and the diff (policy), Access (who, audit, sync, grant, revoke, offboard), Http (the JSON client plugins share)
     ai/           AITask (what a feature reads, its versioned prompt under prompts/<task>/, its schema and the deterministic check of the answer), AIRunner (collect → mask → budget → generate → check → one retry with what the check refused), SecretMasker (the one masking the briefs and every AI path use), ground (every item cites the inputs it came from), AIAgent (a tool-calling loop over `AIProvider.step` with a budget of turns, tokens and time, a stop check and a transcript), tools/ (the fix toolset bound to a Sandbox: list, read, search, write and patch files inside the checkout, the app's `ap-build` verbs, relock, git diff, finish), prompts/fix (the agent's system prompt)
     scopes.py     ScopeSpec (name, kind, criticality), release shapes, the acceptance policy, [[scopes]]
     config.py     Config.from_toml → source host (tokens from the machine unless given), deploy targets, components
     files.py      the fixed file names: platform.toml, LAST_VERSION, CHANGELOG.md, the hooks directory
     context.py    Context, DeployResult, Diagnosis, PRRef, ReleaseRef
-    action_platform.py   ActionPlatform: the facade the CLI, MCP and API call (releaser, deployer, readiness, flow)
+    facade.py     ActionPlatform: the facade the CLI, MCP and API call (releaser, deployer, readiness, flow)
     process.py    stream(args): a subprocess whose lines go to the log sink as they arrive
-  logging.py      the `action_platform` logger and the log sink: `capture(sink)` routes records and `emit(line)` to whoever follows the job
+    rollout/      deployment strategies: the plans the core owns and the operations a deploy target offers to run them
+    hub/          the hub: skills, plugins and assets published, scored and installed
+    secrets/      the secrets backend interface and how the core finds the installed ones
+    feedback/     feedback about the platform itself: redaction, fingerprint and report
+    vulnerabilities/  known vulnerabilities in a repository's dependencies
+    security/     where the platform may connect and what it may echo: outbound destinations, redaction
+    operations.py the public operations (`<resource> <verb>` in the CLI, `<resource>_<verb>` in MCP), declared once
+    access.py     roles, permissions and token scopes
+    targets.py, target_edit.py   deploy targets as platform.toml declares them, and edits to `[deploy]`
+    wiring.py, extensions.py, module.py   the slots a plugin replaces and the discovery of extensions
+    remote_view.py, repo_view.py   the files of a repository at one ref without a clone
+    moved.py      the old import paths that re-export what moved, with a warning
+  runtime/        the process around the core: options (configuration slices, one frozen dataclass per concern, each parsed by `from_env(mapping)`), settings (`settings`: those slices read from the process environment when asked for), env (dotenv loading, called by the entry points — importing the library reads nothing), observability (Sentry init shared by the CLI and the API), logging (the `action_platform` logger and the log sink: `capture(sink)` routes records and `emit(line)` to whoever follows the job), console, dispatch
   providers/
     source/       rest (urllib helper), github, gitlab, bitbucket, generic; build_source_host(kind, …)
     ai/           AI providers: GrokProvider (xAI, `xai-sdk`, the `ai` extra; `generate` for structured answers, `step` for one tool-calling turn), FakeProvider for tests (scripted answers and steps); build_ai_provider(kind, …), others from the `action_platform.ai_provider` entry-point group
     protection/   git-flow on the code host: github (rulesets: protected branches, release/** reserved for the GitHub App, names), gitlab (protected branches, push rules), bitbucket (branch restrictions); build_branch_protection(kind, …)
-  abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore, AIProvider (generate, step), Sandbox (a checkout and the commands run in it) contracts
+    ci/           CI that lives in a code host
+    deploy/       deploy kinds that verify at the destination
+    access/       access on the code host
+    secrets/      the secrets backends the library ships
+  abc/            the contracts: Plugin and Option (plugin.py), SourceHost, CIRunner, DeployTarget and TargetOperations, ObserveDriver, BranchProtection, ReleaseStrategy, ChangelogRenderer, WorkingCopy, TemplateStore, AIProvider (generate, step), Sandbox (a checkout and the commands run in it)
   remote/         client (urllib): device-flow login, scoped token exchange, every /api/v1 call; credentials file
-  mcp/            server (local or --remote), tools/{matrix,project,flow,lifecycle,ci,remote}, prompts, annotations
-  cli/            Typer commands: init install branch gitflow pr release deploy rollback diagnose destroy cloud service ci mcp login logout whoami
+  mcp/            server (local, `--remote` or several `--profile`s), tools/ for the local and the remote server, catalog, prompts, next_steps, annotations, schemas, map (the generated docs/reference_mcp_map.md)
+  cli/            Typer: commands/ (one module per command group), setup.py assembles the app, alias.py the deprecated names, session_hooks.py the agent session hooks, observe.py, apply.py
   plugins/        discovery, on/off state, options; ci: the runner of a CI server a plugin brings and the plain answers of the `pipelines_*` tools and `action-platform pipelines`
-  observability.py   Sentry init shared by the CLI and the API (docs/concept_observability.md)
-  options.py      configuration slices, one frozen dataclass per concern (TemplatesConfig, WorkspacesConfig, GitConfig, SourceTokens, ApiConfig, DatabaseConfig, ObservabilityConfig), each parsed by `from_env(mapping)`
-  settings.py     `settings`: those slices read from the process environment when asked for (`settings.git`, `settings.database`…); `Settings.from_env(mapping)` for a fixed one
-  env.py          `.env` loading, called by the entry points — importing the library reads nothing
   bootstrap.py    `bootstrap(component)`: the start of every entry point (CLI, MCP server, API serve/worker/db and the uvicorn factory) — `.env`, then Sentry; `project(root)`: the facade for a project on disk
 apps/web/         the web app: `app/` holds the routes (pages of a few lines), `features/<context>/` the code — projects (list, apps, app view, the wizard), activity, releases, deployments, configuration, templates, organization, integrations (Git, shown on Connect → Git), access (Team → Access), plugins, account — each with `index.ts` (what pages import), `actions.ts` (server actions) and its tests; `lib/` (the generated OpenAPI client in `lib/api.ts`, its calls grouped per context under `lib/api/{organization,projects,integrations,jobs,access}.ts` and re-assembled as `v1`) and `components/` are shared. ESLint `no-restricted-imports` keeps pages on a feature's index and features off other features' internals.
 deploy/           Dockerfiles, compose, install.sh

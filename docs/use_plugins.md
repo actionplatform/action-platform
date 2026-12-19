@@ -21,10 +21,10 @@ State lives in `~/.action-platform/plugins.json` (`AP_HOME` moves it): which plu
 |---|---|
 | MCP tools | `action-platform mcp` lists them as `<slug>_<name>`, with input and output schemas like the core's; a disabled plugin's tool answers `plugin <slug> is disabled` |
 | CLI commands | `action-platform <slug> …` |
-| Cloud overlays | `list_matrix` / `action-platform cloud set <name>`; a plugin's cloud replaces the templates repository's of the same name, since the code that deploys it lives in the plugin |
-| Deploy targets, CI runners | `[deploy] target = "<name>"` and `run_by = "<runner>"` in platform.toml find them; `action-platform deploy` says which package is missing otherwise. The core carries only the CIs that live in a code host (GitHub Actions, GitLab CI, Bitbucket Pipelines); a CI server of its own comes from its plugin (Jenkins from `apx-jenkins`), and the core's read-only `pipelines_runs`, `pipelines_get`, `pipelines_logs`, `pipelines_queue` tools and `action-platform pipelines runs/get/logs/queue` read it through the runner |
+| Cloud overlays | `templates_list` / `action-platform cloud set <name>`; a plugin's cloud replaces the templates repository's of the same name, since the code that deploys it lives in the plugin |
+| Deploy targets, CI runners | `[deploy] target = "<name>"` and `run_by = "<runner>"` in platform.toml find them; `action-platform deployments create` says which package is missing otherwise. The core carries only the CIs that live in a code host (GitHub Actions, GitLab CI, Bitbucket Pipelines); a CI server of its own comes from its plugin (Jenkins from `apx-jenkins`), and the core's read-only `pipelines_runs`, `pipelines_get`, `pipelines_logs`, `pipelines_queue` tools and `action-platform pipelines runs/get/logs/queue` read it through the runner |
 | Release strategy, changelog | `[release] strategy = "<name>"`, `[release] changelog = "<name>"` |
-| Replaced core processes | declared by the plugin (`replaces`); `gitflow_rules`, `gitflow`, `releaser`, `deployer`, `installer`, `scaffolder` |
+| Replaced core processes | declared by the plugin (`replaces`); `gitflow_rules`, `gitflow`, `releaser`, `deployer`, `readiness`, `installer`, `scaffolder` |
 | Access on its service (`Plugin.access`) | the platform's `access_*` tools, `action-platform access …` and `/api/v1/access/*` cover the service once the plugin is bundled in the API image and its options are filled in — see [service access](concept_service_access.md); `plugin list` shows `access` |
 | Lifecycle hooks | run after a real release, deploy or pull request — never on dry runs |
 
@@ -32,7 +32,7 @@ The git hooks the CLI installs run the core (`python -m action_platform hook <na
 
 ## On the hosted platform
 
-The API image bundles the plugins the platform runs: `apx-aws`, `apx-dokploy`, `apx-jenkins` and `apx-sentry` are dependencies of the API, discovered through their entry points like any other. Bundling — not a marketplace — is the deliberate choice for the hosted platform: an image is reviewed and versioned as a whole, API and worker always run the same plugin code, and nothing installs or restarts at runtime. Adding a plugin to the platform is a dependency bump and a new image. `GET /api/v1/plugins` lists what the image carries (and what failed to load); a plugin's options are the only thing set at runtime, per organization.
+The API image bundles the plugins the platform runs: `apx-aws`, `apx-dokploy`, `apx-jenkins` and `apx-sentry` make up the API's `plugins` extra, which the official image installs and the API discovers through their entry points like any other. Bundling — not a marketplace — is the deliberate choice for the hosted platform: an image is reviewed and versioned as a whole, API and worker always run the same plugin code, and nothing installs or restarts at runtime. Adding a plugin to the platform is a dependency bump and a new image. `GET /api/v1/plugins` lists what the image carries (and what failed to load); a plugin's options are the only thing set at runtime, per organization.
 
 GitHub access — organization members, teams, repository permissions, and the read-only branch protection and repository settings checks — is part of the platform, not a plugin: it runs on the organization's GitHub connection ([service access](concept_service_access.md)). The slug `github` is reserved for it: an `apx-github` still installed next to the core is not loaded, and `GET /api/v1/plugins` lists it with the reason; uninstall it.
 
@@ -40,11 +40,11 @@ A self-hosted platform that needs a plugin the official image does not carry bui
 
 ```yaml
   api:
-    image: my-ap-api:0.41.0-plugins
+    image: my-ap-api:0.124.0-plugins
     pull_policy: build
     build:
       dockerfile_inline: |
-        FROM actionplatformio/action-platform-api:0.41.0
+        FROM actionplatformio/action-platform-api:0.124.0
         USER root
         RUN pip install --no-cache-dir apx-example==0.3.0
         USER app
