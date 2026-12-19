@@ -128,8 +128,7 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: |
-            docker.io/${{ vars.DOCKERHUB_NAMESPACE || 'actionplatformio' }}/action-platform-${{ matrix.image }}
-            ghcr.io/${{ github.repository_owner }}/action-platform-${{ matrix.image }}
+            ghcr.io/${{ github.repository_owner }}/action-platform-${{ matrix.image }}-verify
           tags: |
             type=raw,value=${{ needs.resolve.outputs.version }}${{ matrix.suffix }}
             type=raw,value=latest,enable=${{ needs.resolve.outputs.latest == 'true' && matrix.suffix == '' }}

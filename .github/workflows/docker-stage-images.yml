@@ -25,7 +25,7 @@ concurrency:
 jobs:
   resolve:
     name: Resolve component and version
-    if: github.event_name == 'workflow_dispatch' || (startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.head_ref, 'ci/verify-') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     outputs:
       stage: ${{ steps.which.outputs.stage }}
@@ -47,7 +47,7 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [ -n "$HEAD_REF" ]; then
-            name="${HEAD_REF#release/}"
+            name="${HEAD_REF#ci/verify-}"
             comp="${name%%-*}"
             version="${name#*-}"
           else
