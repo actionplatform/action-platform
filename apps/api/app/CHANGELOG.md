@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.125.0 — 2026-12-19
+
+### Features
+- **agents:** record milestone, review, decision and blocker events on sessions (#2419) (#2425)
+- **api:** agent sessions of the organization and idle expiry (#2378) (#2379)
+
+### Bug Fixes
+- **agents:** keep agent sessions usable after their app is removed (#2418) (#2424)
+- **api:** follow a renamed or transferred repository on sync (#2415) (#2422)
+- **api:** answer a typed error when installing on apps add fails (#2408) (#2413)
+- **flow:** branches_start answers a git failure instead of a 500 (#2386) (#2406)
+- **secrets:** send checked_at with its UTC offset and read legacy values as none (#2387) (#2405)
+- resolve a dash project on app routes; organization on branches_sync (#2381, #2384) (#2394)
+
 ## v0.124.0 — 2026-12-17
 
 ### Bug Fixes
