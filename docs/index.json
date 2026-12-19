@@ -46,6 +46,7 @@
       "title": "Guides",
       "pages": [
         { "slug": "guide_first_deploy", "title": "Deploy from the web", "description": "Step by step from a fresh Action Platform instance to a verified deployment: code host, app, deploy target, scopes, release, deploy." },
+        { "slug": "guide_compose_deploy", "title": "Deploy a hosted compose", "description": "Update a Dokploy compose service to the images and compose file of an api release with deploy/dokploy/deploy.py, one target or several in parallel." },
         { "slug": "guide_aws_lambda", "title": "Deploy to AWS Lambda", "description": "Connect an AWS account with an IAM-only stack, apply the aws/lambda overlay and deploy web apps without access keys." },
         { "slug": "guide_custom_templates", "title": "Add your own templates", "description": "Register a plain repository or a template catalog with index.json as templates for your organization." },
         { "slug": "use_adopting", "title": "Adopting repositories", "description": "Bring existing repositories onto Action Platform: import, install the platform files, keep their CI, tags and deploy history." },
