@@ -10,46 +10,36 @@ FROM rust:1.90-slim-bookworm@sha256:64232e656c058f4468e8d024e990acff04f0fd5a5c0a
 FROM mcr.microsoft.com/dotnet/sdk:9.0@sha256:1dfdb27e9c2c345cb598925ccf6b13719ecfebea8467bd4745c23a3c108cdf84 AS dotnet9
 FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS dotnet10
 
-FROM python:3.12-slim@sha256:b699c2a51f4f834fa1a5f7f7cba0356e71d82fae37d4628223b11d93b71e9ebe AS base
+FROM python:3.12-slim@sha256:b699c2a51f4f834fa1a5f7f7cba0356e71d82fae37d4628223b11d93b71e9ebe AS system
 
 RUN apt-get update -qq \
  && apt-get install -y --no-install-recommends git curl ca-certificates openssh-client postgresql-client \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -r -g 10001 app && useradd -r -u 10001 -g app -m -d /home/app -s /usr/sbin/nologin app
-
-WORKDIR /src
-COPY pyproject.toml poetry.lock README.md LICENSE ./
-COPY action_platform ./action_platform
-RUN pip install --no-cache-dir --no-deps .
-ARG PLUGINS=all
-COPY apps/api/pyproject.toml apps/api/poetry.lock ./apps/api/
-COPY deploy/plugin_requirements.py /tmp/plugin_requirements.py
-RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export \
- && cd apps/api \
- && extras="--extras plugins" && [ "$PLUGINS" != none ] || extras="" \
- && poetry export --only main $extras -f requirements.txt -o /tmp/requirements.txt \
- && grep -Ev "^(-e )?(action-platform|file://)" /tmp/requirements.txt > /tmp/requirements.pinned.txt \
- && install_args="" \
- && if [ "$PLUGINS" != all ] && [ "$PLUGINS" != none ]; then \
-      python /tmp/plugin_requirements.py "$PLUGINS" /tmp/requirements.pinned.txt /tmp/requirements.subset.txt \
-      && mv /tmp/requirements.subset.txt /tmp/requirements.pinned.txt && install_args="--no-deps"; \
-    fi \
- && pip install --no-cache-dir --require-hashes $install_args -r /tmp/requirements.pinned.txt
-COPY apps/api ./apps/api
-RUN pip install --no-cache-dir --no-deps ./apps/api
+RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export
 
 WORKDIR /srv
 RUN chown app:app /srv
 ENV HOME=/home/app
 
-FROM base AS api
+FROM system AS requirements
 
-USER app
-EXPOSE 7788
-HEALTHCHECK --interval=30s --timeout=5s CMD curl -fs http://127.0.0.1:7788/api/version || exit 1
-CMD ["action-platform-api", "serve", "--host", "0.0.0.0", "--port", "7788", "--cors", ""]
+ARG PLUGINS=all
+WORKDIR /src
+COPY pyproject.toml poetry.lock README.md LICENSE ./
+COPY action_platform ./action_platform
+COPY apps/api/pyproject.toml apps/api/poetry.lock ./apps/api/
+COPY deploy/plugin_requirements.py /tmp/plugin_requirements.py
+RUN mkdir /out && cd apps/api \
+ && extras="--extras plugins" && [ "$PLUGINS" != none ] || extras="" \
+ && poetry export --only main $extras -f requirements.txt -o /tmp/requirements.txt \
+ && grep -Ev "^(-e )?(action-platform|file://)" /tmp/requirements.txt > /out/requirements.txt \
+ && if [ "$PLUGINS" != all ] && [ "$PLUGINS" != none ]; then \
+      python /tmp/plugin_requirements.py "$PLUGINS" /out/requirements.txt /tmp/requirements.subset.txt \
+      && mv /tmp/requirements.subset.txt /out/requirements.txt; \
+    fi
 
-FROM base AS worker
+FROM system AS toolchain
 
 RUN apt-get update -qq \
  && apt-get install -y --no-install-recommends make zip build-essential pkg-config \
@@ -108,6 +98,39 @@ ENV PATH=/opt/java/openjdk/bin:/usr/local/go/bin:/home/app/go/bin:/usr/local/car
     GEM_HOME=/usr/local/bundle \
     BUNDLE_SILENCE_ROOT_WARNING=1 \
     COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+
+FROM system AS api-app
+
+COPY --from=requirements /out /tmp/requirements
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements/requirements.txt
+WORKDIR /src
+COPY pyproject.toml poetry.lock README.md LICENSE ./
+COPY action_platform ./action_platform
+RUN pip install --no-cache-dir --no-deps .
+COPY apps/api ./apps/api
+RUN pip install --no-cache-dir --no-deps ./apps/api
+WORKDIR /srv
+
+FROM toolchain AS worker-app
+
+COPY --from=requirements /out /tmp/requirements
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements/requirements.txt
+WORKDIR /src
+COPY pyproject.toml poetry.lock README.md LICENSE ./
+COPY action_platform ./action_platform
+RUN pip install --no-cache-dir --no-deps .
+COPY apps/api ./apps/api
+RUN pip install --no-cache-dir --no-deps ./apps/api
+WORKDIR /srv
+
+FROM api-app AS api
+
+USER app
+EXPOSE 7788
+HEALTHCHECK --interval=30s --timeout=5s CMD curl -fs http://127.0.0.1:7788/api/version || exit 1
+CMD ["action-platform-api", "serve", "--host", "0.0.0.0", "--port", "7788", "--cors", ""]
+
+FROM worker-app AS worker
 
 USER app
 CMD ["action-platform-api", "worker"]
