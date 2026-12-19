@@ -122,11 +122,11 @@ class GitFlow:
     def has_develop(self) -> bool:
         return self.repo.remote_branch_exists("develop")
 
-    def resolve_base(self, kind: str) -> str:
-        """develop when it exists on origin, else the default branch; hotfix/support always the default."""
+    def resolve_base(self, kind: str, name: str | None = None) -> str:
+        """develop when it exists on origin, else the default branch; hotfix/support and the sync branch that brings the stable branch back to develop always the default."""
         default = self.default_branch()
 
-        if kind in rules.current().main_based:
+        if kind in rules.current().main_based or (name and rules.is_sync(name)):
             return default
 
         return "develop" if self.has_develop() else default
@@ -207,7 +207,7 @@ class GitFlow:
             raise BranchError("working tree is dirty — commit or stash first")
 
         name = branch_name(kind, code, slug)
-        base = self.resolve_base(kind)
+        base = self.resolve_base(kind, name)
         target = self._worktree_target(worktree, kind, code)
         self.install_hooks()
         self.repo.fetch(tags=False)
