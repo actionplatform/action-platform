@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.99.0 — 2026-12-19
+
+### Features
+- **web:** organization switcher as a sidebar panel (#2365) (#2366)
+
 ## v0.98.0 — 2026-12-17
 
 ### Features
