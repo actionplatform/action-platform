@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.103.0"
+version = "0.105.0"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -11,6 +11,7 @@ files = []
 develop = true
 
 [package.dependencies]
+click = ">=8.1"
 cookiecutter = "*"
 jinja2 = "*"
 keyring = "*"
@@ -18,7 +19,7 @@ mcp = ">=2.0"
 pydantic = "*"
 python-ulid = ">=3.0"
 rich = "*"
-typer = "*"
+typer = ">=0.16"
 typing-extensions = "*"
 
 [package.extras]
