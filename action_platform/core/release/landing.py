@@ -119,6 +119,15 @@ class Landing:
                 f"the rules of {base} require {', '.join(missing)}: the platform cannot merge the release pull request alone, and it never bypasses them"
             )
 
+    def unreadable(self, base: str) -> str | None:
+        """The warning for a base whose rules the host cannot show, None when they were read."""
+        self.host.merge_rules(base)
+
+        if base not in getattr(self.host, "unreadable_rules", ()):
+            return None
+
+        return f"the rules of {base} cannot be read on this plan (the host answered that branch rules need an upgrade); the release goes ahead as if there are none"
+
     def drop(self, branch: str) -> str | None:
         """Delete `branch` once the release is merged and tagged, asking again when the host refuses; None when it is gone, otherwise why it stays, for the release to report: a release that is merged, tagged and published is not failed for it."""
         reason = ""

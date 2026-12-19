@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from action_platform.abc.source_host import ReadiesPullRequests
+from action_platform.core.exception import ProviderError
 from action_platform.providers.source import rest
 from action_platform.providers.source.bitbucket import SourceBitbucket
 from action_platform.providers.source.github import SourceGithub
@@ -53,3 +54,35 @@ class ReadyTest(unittest.TestCase):
         self.assertNotIsInstance(
             SourceBitbucket(repo="a/b", token="t"), ReadiesPullRequests
         )
+
+
+class NoBranchRulesTest(unittest.TestCase):
+    def answer(self, message):
+        calls = []
+
+        def rest(method, path, body=None):
+            calls.append(path)
+
+            if "/rules/branches/" in path:
+                raise ProviderError(
+                    f"GET https://api.github.com{path} → 403: {message}"
+                )
+
+            raise ProviderError(f"GET {path} → 404: Branch not protected")
+
+        host = SourceGithub(repo="a/b", token="t")
+
+        with mock.patch.object(host, "_rest", side_effect=rest):
+            return host, host.merge_rules("master")
+
+    def test_a_plan_without_branch_rules_means_no_rules(self):
+        host, missing = self.answer(
+            "Upgrade to GitHub Pro or make this repository public to enable this feature."
+        )
+
+        self.assertEqual(missing, [])
+        self.assertEqual(host.unreadable_rules, {"master"})
+
+    def test_any_other_forbidden_answer_still_raises(self):
+        with self.assertRaises(ProviderError):
+            self.answer("Resource protected by organization SAML enforcement.")

@@ -66,6 +66,7 @@ class SourceGithub(SourceHost):
         self.repo = repo
         self.token = token
         self._gh_token: str | None = None
+        self.unreadable_rules: set[str] = set()
         self.api = (base_url or "https://api.github.com").rstrip("/")
         self.web = (
             "https://github.com"
@@ -124,7 +125,16 @@ class SourceGithub(SourceHost):
 
     def _rules(self, branch: str) -> tuple[list[dict], dict]:
         """The ruleset rules that apply to `branch`, and its classic protection (empty when it has none or it cannot be read)."""
-        rules = self._rest("GET", f"/repos/{self.repo}/rules/branches/{quote(branch)}")
+        try:
+            rules = self._rest(
+                "GET", f"/repos/{self.repo}/rules/branches/{quote(branch)}"
+            )
+        except ProviderError as e:
+            if not _rules_unavailable(str(e)):
+                raise
+
+            self.unreadable_rules.add(branch)
+            rules = []
 
         try:
             classic = self._rest(
@@ -1119,3 +1129,8 @@ def _text(r: dict | None) -> ChangeText | None:
         body=r.get("body") or "",
         url=r.get("html_url"),
     )
+
+
+def _rules_unavailable(message: str) -> bool:
+    """GitHub answers 403 "Upgrade to GitHub Pro or make this repository public" when the plan has no branch rules: nothing to read, so nothing to require."""
+    return "→ 403" in message and "upgrade to github pro" in message.lower()
