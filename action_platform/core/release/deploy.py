@@ -24,6 +24,7 @@ from action_platform.core.observe import (
     signal_of,
 )
 from action_platform.core.release.tags import split_tag
+from action_platform.core.release.workload import hand_environment, require_environment
 from action_platform.core.repo_view import RepoView
 from action_platform.core.targets import TargetSpec
 from action_platform.core.wiring import Wiring, slot, wired
@@ -197,7 +198,10 @@ class Deployer:
         covered: set[str] = set()
 
         with self.at_release(tag):
-            for t in self.targets(target, ctx.stage):
+            chosen = self.targets(target, ctx.stage)
+            require_environment(chosen, workload_env or {})
+
+            for t in chosen:
                 if t.name in covered:
                     continue
 
@@ -225,8 +229,7 @@ class Deployer:
                     )
                     continue
 
-                if workload_env:
-                    t.environment(ctx, dict(workload_env))
+                hand_environment(t, ctx, workload_env or {})
 
                 result = explained_result(ctx, explaining(ctx, partial(t.deploy, ctx)))
                 results.append(result)

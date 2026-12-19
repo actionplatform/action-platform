@@ -33,6 +33,7 @@ from action_platform.core.exception import (
     DeployError,
     ProviderError,
 )
+from action_platform.core.release.workload import hand_environment, has_no_workload
 from action_platform.core.security.redact import redact, strip_console_notes
 from action_platform.core.targets import EMBEDDED_EXECUTORS
 from action_platform.providers.deploy.pipeline_published import (
@@ -66,6 +67,11 @@ class DispatchedTarget(DeployTarget):
         self.fixed_registry = registry
         self.version_parameter = version_parameter
         self.gates = tuple(gates)
+        self.no_workload = has_no_workload(inner)
+
+    def environment(self, ctx: Context, variables: dict[str, str]) -> None:
+        """The inner target sets the variables with its own mechanism before the job deploys."""
+        hand_environment(self.inner, ctx, variables)
 
     def preflight(self, ctx: Context) -> None:
         if not self.job:
@@ -460,6 +466,11 @@ class UnverifiedTarget(DeployTarget):
 
     def preflight(self, ctx: Context) -> None:
         return None
+
+    def environment(self, ctx: Context, variables: dict[str, str]) -> None:
+        raise DeployError(
+            f"{self.name} is deployed by its job and no installed provider can set its workload environment; install the plugin of its kind"
+        )
 
     def deploy(self, ctx: Context) -> DeployResult:
         raise DeployError(f"{self.name} is deployed by its job, not by a provider")

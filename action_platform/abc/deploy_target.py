@@ -21,6 +21,7 @@ class DeployTarget(ABC):
     """DeployTarget"""
 
     name: str
+    no_workload: bool = False
 
     @classmethod
     def defaults(cls, manifest: dict[str, Any]) -> dict[str, Any]:
@@ -46,8 +47,10 @@ class DeployTarget(ABC):
         raise NotImplementedError(f"{self.name} cannot create")
 
     def environment(self, ctx: "Context", variables: dict[str, str]) -> None:
-        """Receive `variables` to set in the deployed workload's environment for this deploy, applied with the mechanism the target already uses for it; called before `deploy`. Ignored by default."""
-        return None
+        """Set `variables` in the deployed workload's environment for this deploy, with the mechanism the target already uses for it; called before `deploy`. Every target implements it, or declares `no_workload = True` when it ships nothing that runs; a deploy that hands variables to a target with neither is refused."""
+        raise NotImplementedError(
+            f"{self.name} cannot receive the workload environment"
+        )
 
     def lock_key(self, ctx: "Context") -> str | None:
         """What a deploy to `ctx.stage` changes that other apps or scopes may deploy to as well, such as a stack: two deploys with the same key never run at once. None by default."""
