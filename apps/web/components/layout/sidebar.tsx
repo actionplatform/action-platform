@@ -3,7 +3,7 @@
 import { ArrowLeft, Blocks, Bot, Cloud, LayoutDashboard, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Rocket, Settings, Target, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/logo";
 import { Tooltip } from "@/components/ui/tooltip";
 import { appPath } from "@/lib/app-routes";
@@ -11,6 +11,7 @@ import { RAIL_SHORTCUT, saveRail, typingTarget } from "@/lib/rail";
 import type { Grants } from "@/lib/permissions";
 import type { Org } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { OrgPanel } from "./org-panel";
 import { OrgSwitcher } from "./org-switcher";
 import { type Destination, type NavCounts, countLabel, countNoun, groupDestinations, pageActive, visibleDestinations } from "./nav";
 import { type AppScope, useScope } from "./scope";
@@ -32,6 +33,23 @@ const link = "mx-3 my-0.5 flex h-10 min-h-10 items-center gap-3 rounded-[7px] bo
 const on = "border-border bg-surface-selected text-foreground";
 const off = "border-transparent text-secondary hover:bg-surface-hover hover:text-foreground";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
+const slide = "transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none";
+
+function usePanelView() {
+  const [orgsOpen, setOrgsOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    if (wasOpen.current && !orgsOpen) trigger.current?.focus();
+    wasOpen.current = orgsOpen;
+  }, [orgsOpen]);
+
+  const show = useCallback(() => setOrgsOpen(true), []);
+  const hide = useCallback(() => setOrgsOpen(false), []);
+
+  return { orgsOpen, show, hide, trigger };
+}
 
 type Props = { versions: ReactNode; user: { name: string; email: string }; org: Org; orgs: Org[]; defaultExpanded?: boolean; counts?: NavCounts; grants?: Partial<Grants> };
 
@@ -40,6 +58,8 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
   const destinations = visibleDestinations(grants);
   const { scope, navOpen: open, setNavOpen: setOpen } = useScope();
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const rail = usePanelView();
+  const sheet = usePanelView();
   const isActive = (href: string) => pageActive(pathname, href);
   const current = destinations.find((d) => isActive(d.href));
   const section = !scope && current?.pages ? current : null;
@@ -49,6 +69,12 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
   useEffect(() => {
     setOpen(false);
   }, [pathname, setOpen]);
+
+  const hideSheet = sheet.hide;
+
+  useEffect(() => {
+    if (!open) hideSheet();
+  }, [open, hideSheet]);
 
   const toggle = useCallback(() => {
     setExpanded((v) => {
@@ -73,7 +99,7 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
     return () => document.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
 
-  const drawer = (
+  const drawerMenu = (
     <div className="flex h-full flex-col">
       <div className="flex h-[66px] items-center gap-2.5 border-b border-border px-5">
         <Logo className="size-5" />
@@ -81,7 +107,7 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
         <button type="button" aria-label="Close navigation" onClick={() => setOpen(false)} className="ml-auto flex size-11 items-center justify-center rounded-md text-secondary hover:bg-surface-hover hover:text-foreground"><X className="size-4" /></button>
       </div>
       <div className="border-b border-border px-3 py-3">
-        <OrgSwitcher org={org} orgs={orgs} />
+        <OrgSwitcher ref={sheet.trigger} org={org} open={sheet.orgsOpen} onOpen={sheet.show} />
       </div>
       {scope ? (
         <AppNav scope={scope} pathname={pathname} />
@@ -113,44 +139,60 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
     </div>
   );
 
+  const drawer = (
+    <div className="relative h-full overflow-hidden">
+      <div inert={sheet.orgsOpen} className={cn("h-full", slide, sheet.orgsOpen ? "-translate-x-full opacity-0" : "translate-x-0 opacity-100")}>{drawerMenu}</div>
+      <div inert={!sheet.orgsOpen} aria-hidden={sheet.orgsOpen ? undefined : true} className={cn("absolute inset-0 bg-sidebar py-2", slide, sheet.orgsOpen ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-full opacity-0")}>
+        <OrgPanel org={org} orgs={orgs} open={sheet.orgsOpen} onClose={sheet.hide} onSwitched={() => setOpen(false)} />
+      </div>
+    </div>
+  );
+
   return (
     <>
       <div className="sticky top-0 hidden h-screen shrink-0 self-start md:flex">
-        <div className={cn("relative z-10 flex flex-col border-r border-border bg-sidebar py-3.5 transition-[width] duration-200 ease-out motion-reduce:transition-none", expanded ? "w-[232px] items-stretch px-3" : "w-[72px] items-center")}>
-          {expanded ? (
-            <div className="flex items-center gap-1">
-              <Logo className="ml-1.5 size-6 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <OrgSwitcher org={org} orgs={orgs} />
+        <div className={cn("relative z-10 border-r border-border bg-sidebar transition-[width] duration-200 ease-out motion-reduce:transition-none", expanded ? "w-[232px]" : "w-[72px]")}>
+          <div inert={rail.orgsOpen} className={cn("flex h-full flex-col py-3.5", slide, expanded ? "items-stretch px-3" : "items-center", rail.orgsOpen ? "-translate-x-full opacity-0" : "translate-x-0 opacity-100")}>
+            {expanded ? (
+              <div className="flex items-center gap-1">
+                <Logo className="ml-1.5 size-6 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <OrgSwitcher ref={rail.trigger} org={org} open={rail.orgsOpen} onOpen={rail.show} />
+                </div>
               </div>
+            ) : (
+              <>
+                <Logo className="size-6" />
+                <div className="mt-3.5">
+                  <OrgSwitcher ref={rail.trigger} org={org} open={rail.orgsOpen} onOpen={rail.show} compact />
+                </div>
+              </>
+            )}
+            <nav aria-label="Main" className={cn("mt-3.5 flex min-h-0 flex-1 flex-col overflow-y-auto py-0.5", expanded ? "gap-3" : "items-center gap-1.5")}>
+              {expanded
+                ? groupDestinations(destinations).map((g) => (
+                    <div key={g.name} role="group" aria-label={g.name} className="flex flex-col gap-0.5">
+                      <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.name}</div>
+                      {g.items.map((d) => (
+                        <RailLink key={d.href} destination={d} active={isActive(d.href)} count={counts[d.href]} expanded />
+                      ))}
+                    </div>
+                  ))
+                : destinations.map((d) => (
+                    <Tooltip key={d.href} label={d.label}>
+                      <RailLink destination={d} active={isActive(d.href)} count={counts[d.href]} />
+                    </Tooltip>
+                  ))}
+            </nav>
+            <div className={cn("mt-3.5 flex flex-col gap-1.5", !expanded && "items-center")}>
+              <RailToggle expanded={expanded} onToggle={toggle} />
+              <RailUserMenu name={user.name} email={user.email} versions={versions} expanded={expanded} />
             </div>
-          ) : (
-            <>
-              <Logo className="size-6" />
-              <div className="mt-3.5">
-                <OrgSwitcher org={org} orgs={orgs} compact />
-              </div>
-            </>
-          )}
-          <nav aria-label="Main" className={cn("mt-3.5 flex min-h-0 flex-1 flex-col overflow-y-auto py-0.5", expanded ? "gap-3" : "items-center gap-1.5")}>
-            {expanded
-              ? groupDestinations(destinations).map((g) => (
-                  <div key={g.name} role="group" aria-label={g.name} className="flex flex-col gap-0.5">
-                    <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.name}</div>
-                    {g.items.map((d) => (
-                      <RailLink key={d.href} destination={d} active={isActive(d.href)} count={counts[d.href]} expanded />
-                    ))}
-                  </div>
-                ))
-              : destinations.map((d) => (
-                  <Tooltip key={d.href} label={d.label}>
-                    <RailLink destination={d} active={isActive(d.href)} count={counts[d.href]} />
-                  </Tooltip>
-                ))}
-          </nav>
-          <div className={cn("mt-3.5 flex flex-col gap-1.5", !expanded && "items-center")}>
-            <RailToggle expanded={expanded} onToggle={toggle} />
-            <RailUserMenu name={user.name} email={user.email} versions={versions} expanded={expanded} />
+          </div>
+          <div className={cn("absolute inset-y-0 left-0 z-10 w-[232px] overflow-hidden", !rail.orgsOpen && "pointer-events-none")}>
+            <div inert={!rail.orgsOpen} aria-hidden={rail.orgsOpen ? undefined : true} className={cn("h-full border-r border-border bg-sidebar py-2", slide, rail.orgsOpen ? "translate-x-0 opacity-100" : "translate-x-full opacity-0")}>
+              <OrgPanel org={org} orgs={orgs} open={rail.orgsOpen} onClose={rail.hide} />
+            </div>
           </div>
         </div>
         <aside
