@@ -14,6 +14,7 @@ import shutil
 import subprocess
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote, urlparse
 
 from action_platform.abc.source_host import SourceHost
@@ -542,8 +543,8 @@ class SourceGithub(SourceHost):
             sha=found["headRefOid"],
             state=found["state"].lower(),
             draft=bool(found.get("isDraft")),
-            checks=ROLLUP.get(rollup),
-            reviews=REVIEW_DECISION.get(found.get("reviewDecision")),
+            checks=ROLLUP.get(rollup or ""),
+            reviews=REVIEW_DECISION.get(found.get("reviewDecision") or ""),
             check_states=_check_states(summary),
             conflicts=found.get("mergeable") == "CONFLICTING",
             blocked=found.get("mergeStateStatus") == "BLOCKED",
@@ -1018,14 +1019,14 @@ query($owner: String!, $name: String!, $number: Int!) {
   }
 }
 """
-ROLLUP = {
+ROLLUP: dict[str, Literal["success", "pending", "failure"]] = {
     "SUCCESS": "success",
     "PENDING": "pending",
     "EXPECTED": "pending",
     "FAILURE": "failure",
     "ERROR": "failure",
 }
-REVIEW_DECISION = {
+REVIEW_DECISION: dict[str, Literal["approved", "required", "changes_requested"]] = {
     "APPROVED": "approved",
     "REVIEW_REQUIRED": "required",
     "CHANGES_REQUESTED": "changes_requested",
