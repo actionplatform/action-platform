@@ -11,6 +11,7 @@ from action_platform.cli.commands import (
     access as access_cmd,
     admin as admin_cmd,
     agent_hook as agent_hook_cmd,
+    agent_tokens as agent_tokens_cmd,
     agents as agents_cmd,
     alerts as alerts_cmd,
     app as app_cmd,
@@ -181,6 +182,7 @@ app.add_typer(app_cmd.app, name="apps", rich_help_panel=PROJECT)
 app.add_typer(projects_cmd.app, name="projects", rich_help_panel=PROJECT)
 app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 agents_cmd.app.add_typer(agent_hook_cmd.app, name="hook")
+agents_cmd.app.add_typer(agent_tokens_cmd.app, name="tokens")
 app.add_typer(agents_cmd.app, name="agent-sessions", rich_help_panel=PROJECT)
 app.add_typer(events_cmd.app, name="events", rich_help_panel=PROJECT)
 
