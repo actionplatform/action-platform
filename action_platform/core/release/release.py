@@ -514,7 +514,10 @@ class Releaser:
         if source is None or not plan.through:
             return
 
-        warning = Landing(source, self.config.merge_methods).unreadable(plan.base)
+        try:
+            warning = Landing(source, self.config.merge_methods).unreadable(plan.base)
+        except ActionPlatformError:
+            return
 
         if warning:
             ctx.warnings.append(warning)
