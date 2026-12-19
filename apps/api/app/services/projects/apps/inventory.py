@@ -190,6 +190,7 @@ class AppInventory(AppsBase):
             return synced
 
         self._name_source(id, found.full_name)
+        self._restate(id)
 
         return asdict(self.registry.get(id))
 
@@ -292,6 +293,30 @@ class AppInventory(AppsBase):
             )
 
         return found
+
+    def _restate(self, id: str) -> None:
+        snapshots = SnapshotStore(self.registry.store.database)
+        found = snapshots.get(id)
+
+        if found is None:
+            return
+
+        entry = self.registry.get(id)
+        data = found[0]
+        detail = data.get("detail") or {}
+
+        if (detail.get("url"), detail.get("default_branch")) == (
+            entry.url,
+            entry.default_branch,
+        ):
+            return
+
+        data["detail"] = {
+            **detail,
+            "url": entry.url,
+            "default_branch": entry.default_branch,
+        }
+        snapshots.set(id, data)
 
     def _name_source(self, id: str, name: str) -> None:
         data = self.configs.get(id) or {}

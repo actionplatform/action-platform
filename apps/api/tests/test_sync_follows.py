@@ -80,3 +80,21 @@ class SyncFollowsTest(CloneFreeCase):
 
         self.assertEqual(self.sync()["url"], "https://github.com/acme/demo.git")
         self.assertEqual(self.source_host()["repo"], "acme/demo")
+
+    def test_an_app_synced_before_the_rename_answers_the_new_url(self):
+        self.host.repository = mock.Mock(
+            return_value=RepositoryRow(
+                full_name="acme/demo",
+                clone_url="https://github.com/acme/demo.git",
+                default_branch="main",
+            )
+        )
+        self.sync()
+        self.host.repository.return_value = RepositoryRow(
+            full_name="acme/portal",
+            clone_url="https://github.com/acme/portal.git",
+            default_branch="main",
+        )
+
+        self.assertEqual(self.sync()["url"], "https://github.com/acme/portal.git")
+        self.assertEqual(self.source_host()["repo"], "acme/portal")
