@@ -35,6 +35,7 @@ The web app is a client of the API. Every permission decision is made by the API
 | Lifetime | 90 days; 30 days with the `admin` scope |
 | Scope and reach | `read`, `write`, `release`, `admin`; one organization or all, optionally one project or one app. Never more than the owner's role |
 | Visibility | **Team → Sessions** (the key icon *Connected apps* next to your name) lists each token, the programs seen using it and every browser session, all revocable |
+| Runtime tokens | `apsr_…`, bound to one app and one scope, read-only; only a SHA-256 digest is stored. They may expire and be limited to networks, and a read from a new address is recorded. [Secrets › Runtime tokens](concept_secrets.md#runtime-tokens-and-the-runtime-read) |
 | Shared API secret | routes outside `/api/v1/` and `/api/auth/` require `Authorization: Bearer <AP_API_TOKEN>`, compared in constant time; it is not an identity, so `/api/apps/*` refuses it and answers only a caller the `/api/v1` gate identified. The API refuses to start without it unless `AP_ALLOW_UNAUTHENTICATED=1`. Open paths: `/api/version`, `/api/health`, `/docs`, `/redoc`, `/openapi.json`, `/.well-known/openid-configuration`, `/.well-known/jwks.json` |
 
 ## Secrets at rest
@@ -91,11 +92,15 @@ The platform stores no cloud access key. For a deploy, the worker signs an RS256
 
 ## What is recorded
 
-There is no general audit log. The platform keeps:
+The platform keeps:
 
+- the organization's audit events: invitations, member and team changes, imports, the default branch protection, executed approvals and runtime token reads from a new address, read by `org.manage` only ([Access control › Audit events](concept_access_control.md#audit-events));
+- approval requests with each decision, its note and its timeline ([Approvals](concept_approvals.md));
 - the deployment history, with the executor and the person who deployed;
 - job logs of every sync, release, readiness check, deploy and tear-down;
+- each app's secrets access log: who wrote or read which secret in which scope, never a value ([Secrets](concept_secrets.md#access-log));
 - branch protection events, including drift and who changed it when the host says;
+- agent session timelines ([Agent sessions](concept_agent_sessions.md));
 - the programs seen using each API token;
 - the activity feed of releases, deployments, CI runs and pull requests.
 

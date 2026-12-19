@@ -26,7 +26,7 @@ flowchart TB
 
 **Relationships.** One instance hosts many organizations. A person can belong to several, with a role in each.
 
-**Example.** `acme`, with members in the roles `owner`, `admin`, `deployer`, `developer` and `viewer`.
+**Example.** `acme`, with members in the organization roles `owner`, `admin` and `member`; a member's role in each team (`maintainer`, `deployer`, `developer` or `viewer`) decides what they do on its projects.
 
 [Access control](concept_access_control.md)
 
@@ -92,7 +92,7 @@ flowchart TB
 
 **Relationships.** Git hooks, CI and the code host enforce the rules. The changelog of every release is built from the commit messages.
 
-**Example.** `action-platform branch feature 42 login` creates `feature/42-login` from `develop`.
+**Example.** `action-platform branches start feature 42 login` creates `feature/42-login` from `develop`.
 
 [Git-flow](concept_git_flow.md)
 

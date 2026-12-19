@@ -105,7 +105,7 @@ The `api` and `worker` images bundle `apx-aws`, `apx-dokploy`, `apx-jenkins` and
 
 Each platform deployment of a stable or release-candidate `api/v…` release also publishes `action-platform-api:X.Y.Z-core` and `action-platform-worker:X.Y.Z-core`, built without any plugin; `latest` never points at them. Pin them with `AP_IMAGE_API` and `AP_IMAGE_WORKER` (`python3 deploy/dokploy/deploy.py ... --api X.Y.Z-core` does both and keeps the compose of the `api/vX.Y.Z` release).
 
-To build one yourself, pass the `PLUGINS` build argument: `docker build -f deploy/Dockerfile.api --target api --build-arg PLUGINS=none .` installs none, `all` (the default) installs all five, and a list such as `PLUGINS="apx-dokploy apx-sentry"` installs only those (their other libraries stay in the image).
+To build one yourself, pass the `PLUGINS` build argument: `docker build -f deploy/Dockerfile.api --target api --build-arg PLUGINS=none .` installs none, `all` (the default) installs all four, and a list such as `PLUGINS="apx-dokploy apx-sentry"` installs only those (their other libraries stay in the image).
 
 ## The services
 
@@ -138,7 +138,7 @@ flowchart LR
 
 Images are published for every `api/vX.Y.Z` and `web/vX.Y.Z` tag to Docker Hub and mirrored to GHCR (`ghcr.io/actionplatform/…`). `.env` names the version of each: `AP_IMAGE_API`, `AP_IMAGE_WORKER`, `AP_IMAGE_WEB`.
 
-Both worker services have a healthcheck that reads the worker's heartbeat (`action-platform-api worker --check --name worker|deploy`), so `docker compose ps` shows an unhealthy worker. The API answers `GET /api/health` for a monitor and each organization's owners see the same for their organization, with its queue and whether email is set up, under **Settings → Status** — see [observability](concept_observability.md#instance-health). A worker started by hand needs a `--name` for the check; the compose files give `worker` and `deploy`.
+Both worker services have a healthcheck that reads the worker's heartbeat (`action-platform-api worker --check --name worker|worker-sync`), so `docker compose ps` shows an unhealthy worker. The API answers `GET /api/health` for a monitor and each organization's owners see the same for their organization, with its queue and whether email is set up, under **Settings → Status** — see [observability](concept_observability.md#instance-health). A worker started by hand needs a `--name` for the check; the compose files give `worker` and `worker-sync`.
 
 ## Environment
 
@@ -146,7 +146,7 @@ Both worker services have a healthcheck that reads the worker's heartbeat (`acti
 |---|---|---|
 | `PUBLIC_URL` | yes | where browsers reach the app; also the OAuth callback origin |
 | `POSTGRES_PASSWORD` | yes | Postgres password. `docker-compose.yml` mounts it as the `postgres_password` secret (`POSTGRES_PASSWORD_FILE` for Postgres, `AP_DB_PASSWORD_FILE` + `AP_DB_HOST` for the API, the workers and `migrate`, which assemble the URL themselves); Dokploy hands it through the environment. Only the optional PgBouncer needs it as a variable. The web app has no database connection |
-| `ACTION_PLATFORM_GIT_HOSTS` | no | comma-separated hosts the API may clone from (`github.com,gitlab.example.com`; subdomains included). Empty allows any `https://` host. `ssh://`, `git@` and `file://` are always refused for user-supplied URLs; `AP_ALLOW_INSECURE_HTTP=1` admits `http://` for an internal GitLab. |
+| `ACTION_PLATFORM_GIT_HOSTS` | no | comma-separated hosts the API may clone from (`github.com,gitlab.example.com`; subdomains included). Empty allows any `https://` host. `ssh://`, `git@` and `file://` are refused for user-supplied URLs; `AP_ALLOW_INSECURE_HTTP=1` admits `http://` for an internal GitLab. |
 | `AP_ALLOW_PRIVATE_NETWORKS` | no | the API and its workers refuse an integration request — code host, CI server, registry, service plugin, a redirect or a pagination link — whose host resolves to a loopback, private, link-local (cloud metadata included) or otherwise non-public address. `1` admits private and loopback ranges (never link-local); a comma-separated list of CIDR ranges and host names (`10.20.0.0/16,gitlab.internal`) admits exactly those. Set it when a self-hosted GitLab, Jenkins or Dokploy lives on a private network. The CLI and the MCP server do not apply this check. |
 | `AP_GIT_AUTHOR_NAME`, `AP_GIT_AUTHOR_EMAIL` | no | fallback identity for commits when a request carries none (defaults `Action Platform <cloud@actionplatform.io>`). Each organization sets its own commit identity in the setup wizard and in Settings → General; the web app sends it with every call. |
 | `AP_API_TOKEN` | yes | the API's shared secret (`AP_API_TOKEN_FILE` points to a file with the value instead — the compose file uses `/run/secrets/api_token`). Routes outside `/api/v1/` and `/api/auth/`, which authenticate their callers themselves, require `Authorization: Bearer <token>`: the catalog (`/api/matrix`, `/api/gitflow/rules`, `/api/templates/prompt`). It is not an identity: `/api/apps/*` refuses it (`401`) and answers only a caller the `/api/v1` gate identified, so an app is read or changed only under `/api/v1/projects/{project}/apps/{app}/…` with a role. Treat it as a root credential all the same: keep it in a secret store or the `AP_API_TOKEN_FILE` file, never in the web app or a repository, and rotate it as [operations](start_operations.md#ap_api_token) shows. The open paths are `/api/version`, `/api/health`, `/docs`, `/redoc`, `/openapi.json` and the two `/.well-known/` documents. The web app does not send it. Unset, the API refuses to start unless `AP_ALLOW_UNAUTHENTICATED=1`. |
@@ -163,6 +163,9 @@ Both worker services have a healthcheck that reads the worker's heartbeat (`acti
 | `ACTION_PLATFORM_TEMPLATES_REPO` | no | templates matrix, default `https://github.com/actionplatform/templates.git` |
 | `AP_TRUSTED_PROXIES` | no | proxies whose `X-Forwarded-For` the API trusts for the client IP of rate limits, the audit log and runtime token networks (default: the private ranges) |
 | `AP_CORS` | no | origins the API allows cross-origin; off by default |
+| `AP_FORWARDED_ALLOW_IPS` | no | the proxies uvicorn trusts for `X-Forwarded-*` headers (default `*`); `AP_TRUSTED_PROXIES` is the separate list used for client addresses |
+| `AP_DISPATCH_TIMEOUT`, `AP_VERIFY_TIMEOUT` | no | seconds a deploy follows the pipeline it dispatched (default 3600), and seconds it waits for the destination to list the version after the run succeeded (default 300) |
+| `AP_AI_TIMEOUT` | no | seconds the API waits for the AI provider on one request (default 120) |
 | `AP_FEEDBACK_REPO`, `AP_FEEDBACK_TOKEN`, `AP_FEEDBACK_HOST` | no | override where the MCP `feedback_send` tool files: by default `actionplatform/action-platform` with the token of the host connection of the app registered for it; `AP_FEEDBACK_HOST` is the host kind (default `github`) |
 | `AP_BACKUP_HOUR`, `AP_BACKUP_KEEP_DAYS`, `AP_BACKUP_DIR` | no | the `backup` profile: hour of the daily dump (default 3), days kept (7), where dumps go (`./backups`) — see [backups](#backups) |
 | `AP_SECRETS_DIR` | no | directory of the secret files (default `./secrets`) |

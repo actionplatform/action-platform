@@ -211,19 +211,19 @@ POST   projects/{p}/apps/{a}/releases/{tag}/readiness    {stage?}: queue the che
 ## CLI and MCP
 
 ```
-action-platform scopes                                    list the [[scopes]] of platform.toml
+action-platform scopes list                               list the [[scopes]] of platform.toml
 action-platform scopes list --app orders                  list the platform's scopes of an app
 action-platform scopes get prod                           one scope as JSON
 action-platform scopes create staging --criticality medium --yes
 action-platform scopes update staging --criticality high --yes
 action-platform scopes delete staging --yes
-action-platform deploy --scope prod-eu --version 1.4.0
-action-platform readiness --scope prod-eu --version 1.4.0
+action-platform deployments create --scope prod-eu --version 1.4.0 --yes
+action-platform releases readiness --scope prod-eu --version 1.4.0
 ```
 
 `scopes list` and `scopes get` read the manifest, or the platform's scopes with `--app`. `scopes create`, `update` and `delete` change the platform's scopes only, are a dry run unless `--yes`, and never edit `platform.toml`; the name of a scope cannot change. `--scope` is the same option as `--stage`.
 
-MCP, on a repository (reads `platform.toml`): `scopes_list`, `scopes_get`, `deployments_readiness`, `deployments_create`. On the hosted platform: `scopes_list`, `scopes_get`, `scopes_create`, `scopes_update`, `scopes_delete`, `releases_readiness`, `recheck_readiness`, `deployments_create`.
+MCP, on a repository (reads `platform.toml`): `scopes_list`, `scopes_get`, `deployments_readiness`, `deployments_create`. On the hosted platform: `scopes_list`, `scopes_get`, `scopes_create`, `scopes_update`, `scopes_delete`, `releases_readiness`, `releases_recheck`, `deployments_create`.
 
 `platform.toml` for a repository deploying on its own:
 

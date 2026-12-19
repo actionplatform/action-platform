@@ -1,6 +1,6 @@
 # Deployments
 
-A deployment is a release arriving at a scope: a Lambda stack, a Dokploy application, PyPI, a container registry. This page is the model behind the Deployments tab, `action-platform deploy` and `POST /api/v1/apps/{id}/deploy` — what a target is, who executes a deploy, what the platform records about it and how it knows the version really got there. For how the cloud trusts the platform without keys, read [identity](concept_identity.md).
+A deployment is a release arriving at a scope: a Lambda stack, a Dokploy application, PyPI, a container registry. This page is the model behind the Deployments tab, `action-platform deployments create` and `POST /api/v1/apps/{id}/deploy` — what a target is, who executes a deploy, what the platform records about it and how it knows the version really got there. For how the cloud trusts the platform without keys, read [identity](concept_identity.md).
 
 ```mermaid
 flowchart LR
@@ -62,7 +62,7 @@ Every delivery is a row in `deployment`, whoever executed it:
 |---|---|
 | `target`, `kind`, `stage` | which target of the app, and the scope it went to (`stage` holds the scope's name) |
 | `version`, `sha` | the release — required |
-| `status` | `queued` → `running` → `success` or `failure` → `verified` |
+| `status` | `queued` → `running` → `success` or `failure` → `verified`; `unverified` when the run succeeded but the destination did not list the version, asked again on **Sync**; a [step by step](#step-by-step) deploy adds `awaiting_approval`, `paused`, `rolling_back`, `rolled_back` and `aborted` |
 | `executor` | `platform`, `github_actions`, `gitlab_ci`, `bitbucket_pipelines`, `jenkins`, `manual` |
 | `job_id` / `ci_run_id` | the worker job or the CI run that did it — the app's Pipelines tab shows the pipeline, this row shows the result |
 | `url`, `actor`, `error`, `started_at`, `finished_at`, `verified_at` | where to look, who, why it failed, when |
@@ -167,7 +167,7 @@ region = "us-east-1"
 
 ## Readiness
 
-Before anyone presses Deploy, a release knows whether it can reach a scope. Right after a release is cut on the platform, the deploy worker runs a `readiness` job for every scope of the app at the release tag and stores the answer per release and scope; **Re-check** on the release page runs it again, `action-platform readiness --scope <scope> --version X.Y.Z` runs it on a machine. Nothing is built or changed: the checks look, they do not act.
+Before anyone presses Deploy, a release knows whether it can reach a scope. Right after a release is cut on the platform, the deploy worker runs a `readiness` job for every scope of the app at the release tag and stores the answer per release and scope; **Re-check** on the release page runs it again, `action-platform releases readiness --scope <scope> --version X.Y.Z` runs it on a machine. Nothing is built or changed: the checks look, they do not act.
 
 Two levels run today. **Static** checks come from the core and look at the repository at the tag. **Target** checks come from each deploy target's `readiness(ctx)`. A target that raises becomes one failed check (`target.readiness`); a target with nothing to say adds none.
 
@@ -204,7 +204,7 @@ package = "my-lib"
 gates = ["integration"]
 ```
 
-`action-platform deploy --skip-gate integration --reason "partner API down"` (the MCP `deploy` parameter `skip_gates`, the API body `skip_gates`) dispatches the workflow with the extra input `skip_gates` (`integration`); the workflow declares that input and skips the job itself, for instance `if: ${{ !contains(inputs.skip_gates, 'integration') }}`. A gate the target does not declare is refused. The input is sent only when a gate is skipped. On the platform, skipping takes `project.manage` (owner, admin, maintainer; `403` for a deployer) and a reason (`400` without); the reason is kept in `force_reason` and the gates in `skipped_gates`, on the deployment and on its job.
+`action-platform deployments create --skip-gate integration --reason "partner API down" --yes` (the MCP `deployments_create` parameter `skip_gates`, the API body `skip_gates`) dispatches the workflow with the extra input `skip_gates` (`integration`); the workflow declares that input and skips the job itself, for instance `if: ${{ !contains(inputs.skip_gates, 'integration') }}`. A gate the target does not declare is refused. The input is sent only when a gate is skipped. On the platform, skipping takes `project.manage` (owner, admin, maintainer; `403` for a deployer) and a reason (`400` without); the reason is kept in `force_reason` and the gates in `skipped_gates`, on the deployment and on its job.
 
 When a dispatched run fails, the result names the failed jobs and its `failure` says `gate` when only declared gates failed (a job named like the gate, or whose name before ` / ` is the gate) and `package` when another job did.
 
@@ -271,15 +271,15 @@ The controls need the same permission as a deploy (`app.release`) and answer `20
 
 ## History
 
-**Deployment history** lists the app's deployments newest first, one block per target: status, scope, type (Deploy, Tear down), version, executor, duration, who, when. For targets the platform runs it is the list of `deploy` and `destroy` jobs; for the others it is what the importers recorded, linked to the run that did it. A row expands into the summary, the full log, the run id, timestamps and **Redeploy**, which queues the same release to the same scope again. A failed row keeps the error and the log; nothing is deleted from the history when a stack goes away. `GET /api/v1/jobs?app=<registry id>&kinds=deploy,destroy&page=&per=` is the same list, paged (`jobs/page` answers too, deprecated). From a terminal, `action-platform deployments [--app <id or name>] [--sync]` prints each target with what arrived at it (`--sync` asks the observed pipelines first), and `action-platform logs <job> [--follow]` prints what the worker wrote for a job.
+**Deployment history** lists the app's deployments newest first, one block per target: status, scope, type (Deploy, Tear down), version, executor, duration, who, when. For targets the platform runs it is the list of `deploy` and `destroy` jobs; for the others it is what the importers recorded, linked to the run that did it. A row expands into the summary, the full log, the run id, timestamps and **Redeploy**, which queues the same release to the same scope again. A failed row keeps the error and the log; nothing is deleted from the history when a stack goes away. `GET /api/v1/jobs?app=<registry id>&kinds=deploy,destroy&page=&per=` is the same list, paged (`jobs/page` answers too, deprecated). From a terminal, `action-platform deployments list [--app <id or name>] [--sync]` prints each target with what arrived at it (`--sync` asks the observed pipelines first), and `action-platform admin jobs logs <job> [--follow]` prints what the worker wrote for a job (`action-platform deployments logs` for a deployment).
 
 ## Redeploy and rollback
 
-Deploying an older release to a scope is the rollback: pick it in the Deploy card, or **Redeploy** on its row in the history. There is no separate state to restore; the tag is the state. A deploy of a release older than the one the scope runs answers to the `rollback` row of the [approval policy](concept_approvals.md), not to the row of the scope's criticality. `action-platform rollback --scope prod` from the CLI is the target's own undo — on `aws/lambda` a CloudFormation `rollback-stack` to the previous stack state, which cannot name a version; naming a version is refused there and a deploy of that release does the job.
+Deploying an older release to a scope is the rollback: pick it in the Deploy card, or **Redeploy** on its row in the history. There is no separate state to restore; the tag is the state. A deploy of a release older than the one the scope runs answers to the `rollback` row of the [approval policy](concept_approvals.md), not to the row of the scope's criticality. `action-platform deployments rollback --scope prod --yes` from the CLI is, without a platform link, the target's own undo — on `aws/lambda` a CloudFormation `rollback-stack` to the previous stack state, which cannot name a version; naming a version is refused there and a deploy of that release does the job.
 
 ## Leaving the cloud
 
-Deleting an app offers **Also tear down `<target>`** (`?cloud=true`): the API queues a `destroy` job, the worker runs the target's `delete` for every scope — `sam delete` of each stack, with the execution role it created; only then the app leaves the platform. A failure leaves the app in place with the error on the history (*Tear down*). Deleting a project with **Delete stacks on the cloud** does the same for every app in one `destroy_project` job; the card says *Tearing down* meanwhile. `action-platform destroy` is the CLI's version for one target of the repository you are in; on a [linked project](use_cli.md#on-a-linked-project) (since 0.68.0) it asks the platform, which queues a `destroy_scope` job for that scope — every target serving it, or the one named — keeps the scope, and lists it in the history as *Tear down*.
+Deleting an app offers **Also tear down `<target>`** (`?cloud=true`): the API queues a `destroy` job, the worker runs the target's `delete` for every scope — `sam delete` of each stack, with the execution role it created; only then the app leaves the platform. A failure leaves the app in place with the error on the history (*Tear down*). Deleting a project with **Delete stacks on the cloud** does the same for every app in one `destroy_project` job; the card says *Tearing down* meanwhile. `action-platform deployments destroy` is the CLI's version for one target of the repository you are in; on a [linked project](use_cli.md#on-a-linked-project) (since 0.68.0) it asks the platform, which queues a `destroy_scope` job for that scope — every target serving it, or the one named — keeps the scope, and lists it in the history as *Tear down*.
 
 Deleting without the option removes the app from the platform only; the stacks keep running, and the repository's own CI, when the overlay installed one, can still deploy on its own. Deleting the repository on the host is a separate checkbox of the same dialog — [web](use_web.md#deleting).
 

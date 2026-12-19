@@ -32,7 +32,7 @@ The official catalog covers web services (FastAPI, FastMCP, Gin, Fastify, React,
 
 ## Extensible with plain Python packages
 
-Deploy targets, cloud overlays, readiness checks, MCP tools, CLI commands and access providers come from plugins: Python packages registered through entry points. AWS Lambda, Dokploy, Jenkins and Sentry ship this way. [Plugins](use_plugins.md), [Writing a plugin](contribute_plugins.md).
+Deploy targets, cloud overlays, readiness checks, MCP tools, CLI commands and access providers come from plugins: Python packages registered through entry points. AWS Lambda, AWS Amplify, Dokploy, Jenkins and Sentry ship this way. [Plugins](use_plugins.md), [Writing a plugin](contribute_plugins.md).
 
 ## It adopts what you already have
 
@@ -40,7 +40,7 @@ You do not start over. The platform imports a GitHub organization's repositories
 
 ## Limits to know
 
-- Platform-run deploy targets today are AWS Lambda (`aws/lambda`) and Dokploy (`dokploy`), plus the package registries PyPI, npm, Docker, Packagist and Go. Other destinations are deployed by your CI and recorded by the platform, or need a plugin.
+- Platform-run deploy targets come from plugins: AWS Lambda (`aws/lambda`), AWS Amplify (`aws/amplify`) and Dokploy (`dokploy`). The package registries PyPI, npm, Docker, Packagist and Go are built in, but their own pipeline publishes: the platform dispatches it on the tag or records its runs, and verifies the version arrived. Other destinations are deployed by your CI and recorded by the platform, or need a plugin.
 - The scope policy is fixed: `test` and `low` accept release candidates, `medium` and above accept only stable and hotfix releases.
 - Readiness does not build. A green check does not prove the code compiles.
 - On AWS, API Gateway and the SAM artifact bucket are shared within the account. Stacks, functions, layers, log groups and execution roles are per app.

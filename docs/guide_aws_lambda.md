@@ -90,9 +90,9 @@ Open **Deployments → New deployment**, pick the release and the scope, **Run p
 
 ```bash
 action-platform plugin install aws-lambda
-action-platform readiness --scope dev --version 0.2.0-rc.1
-action-platform deploy --scope dev --version 0.2.0-rc.1 --dry-run
-action-platform deploy --scope dev --version 0.2.0-rc.1
+action-platform releases readiness --scope dev --version 0.2.0-rc.1
+action-platform deployments create --scope dev --version 0.2.0-rc.1
+action-platform deployments create --scope dev --version 0.2.0-rc.1 --yes
 action-platform diagnose --scope dev
 ```
 
@@ -100,8 +100,8 @@ The connected account is used by deploys the platform runs. On your machine, the
 
 ## Roll back and tear down
 
-- **Roll back:** deploy an older release to the scope, or **Redeploy** its row. `action-platform rollback --scope prod` runs CloudFormation `rollback-stack` to the previous stack state and cannot name a version.
-- **Tear down:** delete the app with **Also tear down `aws/lambda`**, or run `action-platform destroy --scope dev`. It runs `sam delete` for the stack and the execution role SAM created.
+- **Roll back:** deploy an older release to the scope, or **Redeploy** its row. `action-platform deployments rollback --scope prod --yes` runs CloudFormation `rollback-stack` to the previous stack state and cannot name a version.
+- **Tear down:** delete the app with **Also tear down `aws/lambda`**, or run `action-platform deployments destroy --scope dev --yes`. It runs `sam delete` for the stack and the execution role SAM created.
 
 ## Limits
 

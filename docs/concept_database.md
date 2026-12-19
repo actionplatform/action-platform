@@ -20,7 +20,7 @@ On boot the API migrates to the latest revision before it serves a request, unle
 
 ## Migrations
 
-Alembic, shipped with the API — one revision per change:
+Alembic, shipped with the API — one revision per change, the head today `0091`; `action-platform-api db status` prints the current one:
 
 | Revision | What |
 |---|---|
@@ -54,6 +54,41 @@ Alembic, shipped with the API — one revision per change:
 | `0030` | `oauth_app`: the id and sealed private key of a GitHub App created from the manifest |
 | `0031` | `oauth_app`: the sealed secret GitHub signs a manifest App's webhook deliveries with |
 | `0032` | `app`: when the next scheduled sync is due, and when one last found a change |
+| `0033`, `0034` | `deployment`: the strategy it runs; `deployment_step` and its events, each step with the job that ran it |
+| `0035` | `organization_slug_alias`: the slugs an organization used to have, still resolving to it |
+| `0036` | `host_response`, `host_budget`: validators and quota of the code-host API; `app`: when a webhook last arrived |
+| `0037` | `job.priority`: user work is claimed before scheduled work, the sync sweep last |
+| `0038`–`0042` | `vulnerability`, `vulnerability_finding`, `security_scan`, `accepted_risk` and what the scans record: known vulnerabilities in the apps' dependencies |
+| `0039` | `plugin_check`: the last answer of a plugin's connection check, per organization |
+| `0043`–`0046`, `0048` | `ai_settings`, `ai_usage`, `ai_result`, `ai_fix_run`, `worker.sandbox` and the Fix with AI CI mode: the organization's AI settings and every Fix with AI run |
+| `0047` | `app_adoption.type` and `.change`: the project type the app's `platform.toml` declares, and whether its pull request installs the platform or updates its settings |
+| `0049` | team roles: organization roles become `owner`, `admin` or `member`; each team membership carries a role ([access control](concept_access_control.md#migration)) |
+| `0050` | `change_run`: each application of an app's pending changes to its repository; `organization_setting.change_flow` |
+| `0051` | `back_merge`: each pull request that brings the stable branch back into `develop`, and the organization's back-merge mode |
+| `0052` | `pull_request` review facts (first commit, first review, approved) and `app.reviews_since` |
+| `0053` | indexes on the filters, sorts and joins the API runs most, built concurrently on PostgreSQL |
+| `0054` | `user.must_change_password` |
+| `0055` | `aws_legacy_prefix`: the scopes whose AWS resources were made under `ap-<org>-<project>-<app>` |
+| `0056`, `0065` | `deployment.force_reason` and `skipped_gates` |
+| `0057` | `freeze` and `organization_setting.timezone` |
+| `0058`, `0059`, `0060` | `approval_policy_set`, `approval_policy`, `approval_request`, `approval_decision`, `approval_event`; a request without a project; the `governance` schema on PostgreSQL |
+| `0061` | `oauth_app` per organization: each organization keeps its own OAuth apps and GitHub App |
+| `0062` | `audit_event` |
+| `0063`, `0064` | `app_config.held` (what a sync keeps back while a freeze holds a scope); branch protection on by default |
+| `0066`, `0082` | `context_entry`: Markdown notes on a project or an app, with a `state` so an agent session's summary stays proposed until a person saves it |
+| `0067` | `ci_run.duration_ms` as a big integer |
+| `0068` | `hub_item`, `hub_blob`, `hub_version`, `hub_install`: the hub's catalog, content and installs |
+| `0069` | `draft.base`: the blob a pending edit was made on, so a branch that moved since is merged instead of overwritten |
+| `0070`–`0076` | `app_service`, `secret_connection`, `secret`, `secret_scope`, `secret_access_log`, `secret_policy`, `runtime_token` and `runtime_token_address`: the services an app enabled, the secrets catalog and the runtime tokens (digest only, expiry, networks, addresses, issued on deploy) |
+| `0072` | `rate_limit_counter`: counters shared by every API process and replica |
+| `0077`, `0079`, `0085` | `oauth_app`: the GitHub App owner's avatar and page, the installations version, the previous webhook secret kept while a rotation settles |
+| `0078` | `project.archived_at`, `app.archived_at` |
+| `0080`, `0081`, `0090` | `agent_session`, `agent_session_event`, `agent_project_setting`: agent sessions, their timeline and who sees a project's |
+| `0083`, `0084` | `platform_event`: what changed in an organization, replayed by the event stream |
+| `0086` | `ci_run.job`: the CI server job a run belongs to |
+| `0087` | `team`: the on-call contact and the support channel |
+| `0088` | `scope.health_url` and `scope_health`: where a scope's health is probed and the latest result |
+| `0089`, `0091` | `live_*`: Action Studio's tasks, routines, machines and task steps; `organization_setting.live_retention_days` |
 
 A database the web app created has no `alembic_version` table but does have `user`; the API recognises that, stamps it at `0001` and applies only what follows. Nothing is recreated, nothing is copied: pointing the API at the web app's database is the whole data migration.
 
@@ -69,9 +104,9 @@ Both read `AP_DATABASE_URL` unless `--url` is given.
 
 ## Tables
 
-`user`, `session`, `account`, `verification`, `device_code` — accounts and sign-ins. `organization`, `member`, `invitation`, `team`, `team_member` — who belongs where. `audit_event` — who invited, imported, removed, left, changed a team or the default branch protection in an organization ([audit events](concept_access_control.md#audit-events)). `project`, `app`, `source_host`, `template_source`, `organization_setting` — what each organization runs. `release`, `pull_request` — the platform's releases (any source) and pull requests imported from the source host; `release_readiness` — per release and scope (`stage`), whether it can be deployed there, as the worker last checked. `scope`, `deployment` — the app's scopes and every delivery. `ci_host`, `ci_run` — CI servers and imported runs. `app_config`, `app_snapshot`, `app_adoption`, `draft` — the app's configuration, what its pages read, its adoption state and its pending edits. `oauth_app`, `service_connection`, `plugin_option`, `signing_key` — connections, plugin settings and the OIDC key, secrets sealed. `app_protection`, `protection_event`, `protection_default` — branch protection. `worker` — heartbeats. `api_token`, `api_token_client` — tokens from `action-platform login` and the clients seen using them. `registry` — the apps the API manages. `job_log` — what each job wrote, one row per line. `job` — queued work with `kind`, `status` (`queued` → `running` → `done` | `failed`), `attempts`, `run_after`, `locked_at` / `locked_by` and a `dedupe_key` unique per app and kind so the same sync is never queued twice.
+`user`, `session`, `account`, `verification`, `device_code` — accounts and sign-ins. `organization`, `member`, `invitation`, `team`, `team_member` — who belongs where. `audit_event` — who invited, imported, removed, left, changed a team or the default branch protection in an organization ([audit events](concept_access_control.md#audit-events)). `project`, `app`, `source_host`, `template_source`, `organization_setting` — what each organization runs. `release`, `pull_request` — the platform's releases (any source) and pull requests imported from the source host; `release_readiness` — per release and scope (`stage`), whether it can be deployed there, as the worker last checked. `scope`, `deployment` — the app's scopes and every delivery. `ci_host`, `ci_run` — CI servers and imported runs. `app_config`, `app_snapshot`, `app_adoption`, `draft` — the app's configuration, what its pages read, its adoption state and its pending edits. `oauth_app`, `service_connection`, `plugin_option`, `signing_key` — connections, plugin settings and the OIDC key, secrets sealed. `app_protection`, `protection_event`, `protection_default` — branch protection. `worker` — heartbeats. `api_token`, `api_token_client` — tokens from `action-platform login` and the clients seen using them. `registry` — the apps the API manages. `job_log` — what each job wrote, one row per line. `organization_slug_alias`, `host_response`, `host_budget`, `rate_limit_counter`, `plugin_check` — old slugs, the code-host API's validators and quota, shared rate limits and plugin connection checks. `vulnerability`, `vulnerability_finding`, `security_scan`, `accepted_risk` — the dependency scans. `ai_settings`, `ai_usage`, `ai_result`, `ai_fix_run`, `change_run`, `back_merge` — AI settings and runs, applied changes and back-merges. `freeze`, `approval_*` — [freezes](concept_freezes.md) and [approvals](concept_approvals.md). `hub_*` — the [hub](concept_hub.md). `app_service`, `secret_connection`, `secret`, `secret_scope`, `secret_access_log`, `secret_policy`, `runtime_token`, `runtime_token_address` — [secrets](concept_secrets.md). `agent_session`, `agent_session_event`, `agent_project_setting`, `platform_event` — [agent sessions](concept_agent_sessions.md) and the event stream. `live_*` — Action Studio's tasks and routines. `job` — queued work with `kind`, `status` (`queued` → `running` → `done` | `failed`), `attempts`, `run_after`, `locked_at` / `locked_by` and a `dedupe_key` unique per app and kind so the same sync is never queued twice.
 
-On Postgres each [module](contribute_architecture.md#modules) keeps its tables in its own schema: `approval_policy_set`, `approval_policy`, `approval_request`, `approval_decision`, `approval_event` and `freeze` are in `governance` (migration `0060`), `context_entry` in `context` (migration `0066`), everything else in `public`; their foreign keys to `organization`, `project`, `app` and `user` cross the schemas. SQLite and MySQL have one namespace, so the API translates the module schemas away and those tables stay beside the others. `db backup` dumps every schema, and `db restore --force` drops the module schemas with `public`.
+On Postgres each [module](contribute_architecture.md#modules) keeps its tables in its own schema: `approval_policy_set`, `approval_policy`, `approval_request`, `approval_decision`, `approval_event` and `freeze` are in `governance` (migration `0060`), `context_entry` in `context` (`0066`), the hub tables in `hub` (`0068`), the secrets tables in `services` (`0070`), the agent session tables in `agents` (`0080`), `platform_event` in `events` (`0083`), the live tables in `live` (`0089`), everything else in `public`; their foreign keys to `organization`, `project`, `app` and `user` cross the schemas. SQLite and MySQL have one namespace, so the API translates the module schemas away and those tables stay beside the others. `db backup` dumps every schema, and `db restore --force` drops the module schemas with `public`.
 
 ## Jobs
 
