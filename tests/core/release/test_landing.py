@@ -168,3 +168,14 @@ class BranchTest(unittest.TestCase):
     def test_the_release_branch_names_the_component(self):
         self.assertEqual(release_branch("", "1.2.3"), "release/1.2.3")
         self.assertEqual(release_branch("web", "1.2.3"), "release/web-1.2.3")
+
+
+class UnreadableRulesTest(unittest.TestCase):
+    def test_a_base_whose_rules_cannot_be_read_gets_a_warning(self):
+        host = Host([])
+        host.unreadable_rules = {"master"}
+
+        self.assertIn("cannot be read", Landing(host, None).unreadable("master"))
+
+    def test_a_base_with_readable_rules_gets_none(self):
+        self.assertIsNone(Landing(Host([]), None).unreadable("master"))

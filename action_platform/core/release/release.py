@@ -496,6 +496,8 @@ class Releaser:
             if plan.since and not plan.commits:
                 ctx.warnings.append(no_commits(plan.since, plan.tag))
 
+            self._warn_unreadable_rules(plan, ctx)
+
             return ctx
 
         if describe is not None:
@@ -505,6 +507,20 @@ class Releaser:
         ctx.steps = plan.steps
 
         return ctx
+
+    def _warn_unreadable_rules(self, plan: ReleasePlan, ctx: Context) -> None:
+        source = self.config.source_host
+
+        if source is None or not plan.through:
+            return
+
+        try:
+            warning = Landing(source, self.config.merge_methods).unreadable(plan.base)
+        except ActionPlatformError:
+            return
+
+        if warning:
+            ctx.warnings.append(warning)
 
     def current_version(self, component: Component) -> str:
         """What LAST_VERSION says — unless the repository has never been tagged for this component, in which case it is 0.0.0 whatever the file says."""
