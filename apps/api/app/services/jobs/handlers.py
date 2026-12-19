@@ -24,6 +24,7 @@ from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
+from app.modules.agents.jobs import register_jobs as register_agents_jobs
 from app.modules.governance import (
     ApprovalRequests,
     FreezesService,
@@ -33,7 +34,6 @@ from app.modules.governance import (
     approved_run,
     loads,
 )
-from app.modules.agents.jobs import register_jobs as register_agents_jobs
 from app.modules.governance.jobs import register_jobs as register_governance_jobs
 from app.modules.live.jobs import register_jobs as register_live_jobs
 from app.modules.services import AppServicesService, DeployGrant
