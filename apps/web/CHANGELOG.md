@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.101.0 — 2026-12-19
+
+### Features
+- **web:** services catalog with a registry, Secrets routes and setup page (#2443) (#2449)
+- **api:** count what each enabled service keeps (#2440) (#2442)
+
 ## v0.100.0 — 2026-12-19
 
 ### Features
