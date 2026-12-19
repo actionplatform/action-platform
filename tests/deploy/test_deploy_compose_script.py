@@ -43,7 +43,9 @@ class DeployComposeScriptTest(unittest.TestCase):
             stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
 
             ok = run("0.1.0", "0.2.0", "a.example,good", python=tmp)
-            failed = run("0.1.0", "0.2.0", "a.example,good", "b.example,bad,KEY_B", python=tmp)
+            failed = run(
+                "0.1.0", "0.2.0", "a.example,good", "b.example,bad,KEY_B", python=tmp
+            )
 
         self.assertEqual(ok.returncode, 0)
         self.assertIn("--compose-id good", ok.stdout)
