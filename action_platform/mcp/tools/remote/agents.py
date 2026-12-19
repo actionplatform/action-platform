@@ -66,7 +66,7 @@ def register(mcp: Any, remote: Remote) -> None:
         issue: Issue = None,
         branch: Branch = None,
     ) -> schemas.AgentSession:
-        """Open a session for this agent's work on an app, as the token's person; it starts `running`. Keep the returned id and pass it as `session_id` to the tools that change the app. Needs app.flow (developer or higher)."""
+        """Open a session for this agent's work on an app, as the token's person; it starts `running`. Sessions are recorded on their own by the Claude Code hooks the CLI installs: call this once at the start of work only when no hook runs (Codex, Cursor, other clients). Keep the returned id and pass it as `session_id` to the tools that change the app. Needs app.flow (developer or higher)."""
         project_id, app_id, org = target(remote, app)
         body = {
             k: v
@@ -132,7 +132,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.AgentSession:
-        """Close the session when the work ends. Needs app.flow; only the person who opened it, or a maintainer, closes it."""
+        """Close the session when the work ends; a hook closes the ones it opened, so call this for the sessions you opened with agent_sessions_create. Needs app.flow; only the person who opened it, or a maintainer, closes it."""
         project_id, app_id, org = target(remote, app)
         body = {"status": status, **({"summary": summary} if summary else {})}
 

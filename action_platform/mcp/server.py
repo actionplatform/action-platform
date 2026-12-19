@@ -112,7 +112,15 @@ result. apps_remove deletes the platform's clone; ask first.
 
 Adopting what exists: organizations_preview before
 organizations_import, set_app_ci to connect the pipeline that already builds
-an app, deployments_record for what it shipped."""
+an app, deployments_record for what it shipped.
+
+Agent sessions: the CLI installs hooks for Claude Code that open and close a
+session on their own, and the platform adds a branch, commit, push, pull
+request, merge or issue made without `session_id` to the caller's newest open
+session on that app. Without such a hook (Codex, Cursor, any other client),
+call agent_sessions_create once when the work starts, pass its id as
+`session_id` on the tools that take it, and call agent_sessions_close when the
+work ends."""
 
 
 PROFILES_INSTRUCTIONS = """

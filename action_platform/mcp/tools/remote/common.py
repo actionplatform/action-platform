@@ -19,7 +19,7 @@ ProjectId = Annotated[
 SessionId = Annotated[
     str | None,
     Field(
-        description="The agent session this action belongs to, from agent_sessions_create: the platform adds it to the session's timeline"
+        description="The agent session this action belongs to, from agent_sessions_create: the platform adds it to the session's timeline. Leave it out when a hook records the session: the platform uses your newest open session on the app"
     ),
 ]
 OrgId = Annotated[

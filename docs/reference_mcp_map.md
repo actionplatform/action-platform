@@ -207,8 +207,8 @@ Issues, branches, commits, pull requests, merge, branch protection, the agent se
 
 | Tool | Summary | Writes | Needs |
 |---|---|---|---|
-| `agent_sessions_close` | Close the session when the work ends. Needs app.flow; only the person who opened it, or a maintainer, closes it. | yes | `app.flow` |
-| `agent_sessions_create` | Open a session for this agent's work on an app, as the token's person; it starts `running`. Keep the returned id and pass it as `session_id` to the tools tha... | yes | `app.flow` |
+| `agent_sessions_close` | Close the session when the work ends; a hook closes the ones it opened, so call this for the sessions you opened with agent_sessions_create. Needs app.flow;... | yes | `app.flow` |
+| `agent_sessions_create` | Open a session for this agent's work on an app, as the token's person; it starts `running`. Sessions are recorded on their own by the Claude Code hooks the C... | yes | `app.flow` |
 | `agent_sessions_events` | A session's timeline, oldest first: the branches, commits, pushes, pull requests and issues made with its `session_id`, and the CI runs, test results and not... | no |  |
 | `agent_sessions_get` | One agent session, with its summary once closed. | no |  |
 | `agent_sessions_limit` | Change who sees the project's agent sessions. Needs project.manage (maintainer or higher). | yes | `project.manage` |
