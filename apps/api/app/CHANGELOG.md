@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.128.0 — 2026-12-19
+
+### Bug Fixes
+- **deploy:** refuse a deploy whose target cannot receive the workload environment (#2457) (#2458)
+
 ## v0.127.1 — 2026-12-19
 
 ## v0.127.0 — 2026-12-19
