@@ -20,10 +20,10 @@ export function matches(session: AgentSession, term: string): boolean {
 
   if (!needle) return true;
 
-  return [session.title, session.branch, session.actor_name, session.issue, session.provider, session.model].some((v) => v?.toLowerCase().includes(needle));
+  return [session.title, session.branch, session.repository, session.actor_name, session.issue, session.provider, session.model].some((v) => v?.toLowerCase().includes(needle));
 }
 
-function Row({ session, href, selected, onPick }: { session: AgentSession; href: string; selected: boolean; onPick: (e: MouseEvent<HTMLAnchorElement>, id: string) => void }) {
+export function SessionRow({ session, href, selected, onPick }: { session: AgentSession; href: string; selected: boolean; onPick: (e: MouseEvent<HTMLAnchorElement>, id: string) => void }) {
   const when = session.closed_at ?? session.updated_at;
 
   return (
@@ -148,7 +148,7 @@ export function SessionsPanel({ sessions, base, selected, tab, onTab, search, on
           <Empty tab={tab} searching={term.length > 0} />
         ) : (
           <ul aria-label={tab === "active" ? "Active sessions" : "Past sessions"} className="flex flex-col gap-1">
-            {page.items.map((s) => <Row key={s.id} session={s} href={`${base}?session=${s.id}`} selected={s.id === selected} onPick={pick} />)}
+            {page.items.map((s) => <SessionRow key={s.id} session={s} href={`${base}?session=${s.id}`} selected={s.id === selected} onPick={pick} />)}
           </ul>
         )}
       </div>

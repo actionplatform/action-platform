@@ -101,7 +101,7 @@ describe("Rail", () => {
   it("opens the Team panel with its own pages", () => {
     renderAt("/organization/teams");
     const panel = within(screen.getByRole("complementary", { name: "Team pages" }));
-    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Members", "Teams", "Access", "Sessions"]);
+    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Members", "Teams", "Access", "Agent sessions", "Sessions"]);
     expect(panel.getByRole("link", { name: "Teams" })).toHaveAttribute("aria-current", "page");
   });
 
