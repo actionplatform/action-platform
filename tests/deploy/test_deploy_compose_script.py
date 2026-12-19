@@ -17,7 +17,11 @@ def run(*args, python=None):
         env["PATH"] = f"{python}{os.pathsep}{env['PATH']}"
 
     return subprocess.run(
-        ["sh", str(SCRIPT), *args], capture_output=True, text=True, env=env
+        ["sh", str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
     )
 
 
