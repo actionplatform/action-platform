@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.105.0 — 2026-12-19
+
+### Features
+- **agents:** record milestone, review, decision and blocker events on sessions (#2419) (#2425)
+- **cli:** agent session hooks spool offline and fall back to the organization (#2395) (#2396)
+- **cli:** estimate the token cost of agent sessions (#2380)
+- **api:** agent sessions of the organization and idle expiry (#2378) (#2379)
+- **mcp:** tell agents how sessions are recorded and when to open one (#2374) (#2377)
+
+### Bug Fixes
+- **api:** follow a renamed or transferred repository on sync (#2415) (#2422)
+- **types:** type the GitHub rollup tables and the MCP flow results (#2410) (#2414)
+- **api:** answer a typed error when installing on apps add fails (#2408) (#2413)
+- **plugins:** pip arguments and click floor for plugin install (#2398)
+- **flow:** branches_start answers a git failure instead of a 500 (#2386) (#2406)
+- **secrets:** send checked_at with its UTC offset and read legacy values as none (#2387) (#2405)
+- **release:** host without branch rules API is not a release failure (#2399)
+- **scaffold:** name apps_configure when an overlay refuses the project's ci (#2391) (#2404)
+- **flow:** start the sync branch from the stable branch (#2390) (#2403)
+- **mcp:** read worktree=true as the default place and resolve paths from the project (#2385) (#2400)
+- resolve a dash project on app routes; organization on branches_sync (#2381, #2384) (#2394)
+
+### Docs
+- report checks from a CI you run yourself (#2420) (#2421)
+- **aws-lambda:** the deploy workflow runs only when dispatched (#2389) (#2407)
+- agent sessions by hooks, by the server, and by hand (#2393) (#2397)
+- review use, contribute and MCP reference against the code (#2368) (#2375)
+- correct concept, start, guide and reference docs (#2367) (#2373)
+
+### Tests
+- **api:** prove Connect data never crosses organizations (#2363) (#2364)
+
+### Chores
+- **api:** bump apx-aws to 1.1.2 (#2426) (#2427)
+
 ## v0.104.1 — 2026-12-18
 
 ### Bug Fixes
