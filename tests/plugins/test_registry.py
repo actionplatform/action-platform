@@ -433,6 +433,69 @@ class PlainOverlayTest(TempCase):
             (project / "DEPLOY.md").read_text(encoding="utf-8"), "# docker\n"
         )
 
+    def test_a_dockerfile_cloud_takes_any_language_with_its_own_dockerfile(self):
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "docker").mkdir(parents=True)
+        (root / "cloud" / "docker" / "Dockerfile").write_text(
+            "FROM scratch\n", encoding="utf-8"
+        )
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nlanguage = "rust"\n',
+            encoding="utf-8",
+        )
+        (project / "Dockerfile").write_text("FROM rust:1\n", encoding="utf-8")
+        cloud = Cloud("docker", languages=["python"], root=root, dockerfile=True)
+
+        apply_cloud(root, cloud, project, record=False)
+
+        self.assertEqual(
+            (project / "Dockerfile").read_text(encoding="utf-8"), "FROM rust:1\n"
+        )
+
+    def test_a_dockerfile_cloud_names_the_way_out_for_another_language(self):
+        from action_platform.core.exception import TemplateError
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "docker").mkdir(parents=True)
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nlanguage = "rust"\n',
+            encoding="utf-8",
+        )
+        cloud = Cloud("docker", languages=["python"], root=root, dockerfile=True)
+
+        with self.assertRaises(TemplateError) as raised:
+            apply_cloud(root, cloud, project, record=False)
+
+        self.assertIn("['python']", str(raised.exception))
+        self.assertIn("add a Dockerfile", str(raised.exception))
+
+    def test_a_cloud_without_dockerfile_builds_keeps_its_languages(self):
+        from action_platform.core.exception import TemplateError
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "lambda").mkdir(parents=True)
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nlanguage = "rust"\n',
+            encoding="utf-8",
+        )
+        (project / "Dockerfile").write_text("FROM rust:1\n", encoding="utf-8")
+
+        with self.assertRaises(TemplateError):
+            apply_cloud(root, Cloud("lambda", languages=["python"], root=root), project)
+
     def test_a_cloud_brings_its_dockerfile_when_the_app_has_none(self):
         from action_platform.core.scaffold.catalog import Cloud
         from action_platform.core.scaffold.scaffolder import apply_cloud

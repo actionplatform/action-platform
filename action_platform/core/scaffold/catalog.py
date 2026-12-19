@@ -53,14 +53,26 @@ class Cloud:
     source: str = "official"
     root: Path | None = None
     excludes: dict[str, str] = field(default_factory=dict)
+    dockerfile: bool = False
 
     @property
     def directory(self) -> str:
         return f"cloud/{self.name}"
 
-    def supports(self, type_: str, language: str, template: str = "") -> bool:
+    def supports(
+        self,
+        type_: str,
+        language: str,
+        template: str = "",
+        has_dockerfile: bool = False,
+    ) -> bool:
+        """Whether the cloud hosts the project; a cloud that builds the app's own Dockerfile (`dockerfile`) takes any language when the project has one."""
         type_ok = not self.types or type_ in self.types
-        language_ok = not self.languages or language in self.languages
+        language_ok = (
+            not self.languages
+            or language in self.languages
+            or (self.dockerfile and has_dockerfile)
+        )
 
         return type_ok and language_ok and self.excluded(template) is None
 
@@ -171,6 +183,7 @@ class Matrix:
                     for ex in row.get("excludes") or []
                     if isinstance(ex, dict) and ex.get("template")
                 },
+                dockerfile=bool(row.get("dockerfile")),
             )
             for row in data.get("clouds", [])
         ]
