@@ -101,6 +101,22 @@ class AgentSessionsAPI(Resource):
             ),
         )
 
+    def create_organization_agent_session(
+        self, body: dict, organization: str | None = None
+    ) -> AgentSession:
+        """Open a session of the organization alone, outside any app."""
+        return _as(
+            AgentSession, self._call("POST", "agent-sessions", body, organization)
+        )
+
+    def close_organization_agent_session(
+        self, session: str, body: dict, organization: str | None = None
+    ) -> AgentSession:
+        return _as(
+            AgentSession,
+            self._call("POST", f"agent-sessions/{session}/close", body, organization),
+        )
+
     def agent_session_events(
         self, project: str, app: str, session: str, organization: str | None = None
     ) -> AgentSessionEvents:
