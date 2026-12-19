@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from pydantic import Field
 
@@ -51,7 +51,7 @@ def register_rules(mcp: Any) -> None:
     )
     def gitflow_rules() -> schemas.GitflowRules:
         """The git-flow rules every project follows: branch kinds, their base and merge target, protected branches, commit format."""
-        return gitflow.summary()
+        return cast(schemas.GitflowRules, gitflow.summary())
 
 
 def register(mcp: Any) -> None:
@@ -101,12 +101,12 @@ def register(mcp: Any) -> None:
             worktree=worktree_of(worktree, root),
         )
 
-        return {
-            "branch": branch.name,
-            "base": branch.base,
-            "pushed": branch.pushed,
-            "worktree": str(branch.path) if branch.path else None,
-        }
+        return schemas.LocalBranchStarted(
+            branch=branch.name,
+            base=branch.base,
+            pushed=branch.pushed,
+            worktree=str(branch.path) if branch.path else None,
+        )
 
     @tool(
         mcp,
@@ -122,7 +122,9 @@ def register(mcp: Any) -> None:
         """Remove a worktree after its pull request is merged. Refuses one with uncommitted changes and the main checkout; the branch itself stays."""
         removed = wired.gitflow(_root(project)).remove_worktree(Path(worktree))
 
-        return {"path": str(removed.path), "branch": removed.branch}
+        return schemas.LocalWorktreeRemoved(
+            path=str(removed.path), branch=removed.branch
+        )
 
     @tool(
         mcp,
@@ -149,15 +151,15 @@ def register(mcp: Any) -> None:
         """
         report = wired.gitflow(_root(project)).audit(since=since)
 
-        return {
-            "branch": report.branch,
-            "ok": report.ok,
-            "checked_commits": report.checked_commits,
-            "problems": report.problems,
-            "stable": report.stable,
-            "behind": [{"sha": m.sha, "subject": m.subject} for m in report.behind],
-            "hooks": report.hooks,
-        }
+        return schemas.GitflowReport(
+            branch=report.branch,
+            ok=report.ok,
+            checked_commits=report.checked_commits,
+            problems=report.problems,
+            stable=report.stable,
+            behind=[{"sha": m.sha, "subject": m.subject} for m in report.behind],
+            hooks=report.hooks,
+        )
 
     @tool(
         mcp,
@@ -176,13 +178,13 @@ def register(mcp: Any) -> None:
         """
         proposal = wired.gitflow(_root(project)).propose(base=base, title=title)
 
-        return {
-            "head": proposal.head,
-            "base": proposal.base,
-            "title": proposal.title,
-            "body": proposal.body,
-            "commits": proposal.commits,
-        }
+        return schemas.PullRequestPlan(
+            head=proposal.head,
+            base=proposal.base,
+            title=proposal.title,
+            body=proposal.body,
+            commits=proposal.commits,
+        )
 
     @tool(
         mcp,
@@ -208,13 +210,13 @@ def register(mcp: Any) -> None:
             base=base, title=title, body=body, draft=draft
         )
 
-        return {
-            "number": ref.number,
-            "url": ref.url,
-            "existing": ref.existing,
-            "updated": ref.updated,
-            "pushed": ref.pushed,
-        }
+        return schemas.LocalPullRequestOpened(
+            number=ref.number,
+            url=ref.url,
+            existing=ref.existing,
+            updated=ref.updated,
+            pushed=ref.pushed,
+        )
 
     @tool(
         mcp,
@@ -225,11 +227,11 @@ def register(mcp: Any) -> None:
         """Push the current branch after branches_audit passes: created on origin when missing, otherwise fast-forwarded with the new commits. Never forced, never to a protected branch. Confirm with the user before calling."""
         pushed = wired.gitflow(_root(project)).push()
 
-        return {
-            "branch": pushed.branch,
-            "created": pushed.created,
-            "commits": pushed.commits,
-        }
+        return schemas.LocalBranchPushed(
+            branch=pushed.branch,
+            created=pushed.created,
+            commits=pushed.commits,
+        )
 
     @tool(
         mcp,
@@ -240,9 +242,9 @@ def register(mcp: Any) -> None:
         """Install the platform git hooks into .git/hooks so git-flow is enforced before commit and push. Re-run after upgrading the CLI."""
         report = wired.gitflow(_root(project)).install_hooks()
 
-        return {
-            "installed": report.installed,
-            "directory": str(report.directory) if report.directory else None,
-            "preserved": report.preserved,
-            "skipped": report.skipped,
-        }
+        return schemas.HooksInstalled(
+            installed=report.installed,
+            directory=str(report.directory) if report.directory else None,
+            preserved=report.preserved,
+            skipped=report.skipped,
+        )
