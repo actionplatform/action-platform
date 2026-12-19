@@ -28,6 +28,21 @@ def _root(project: str | None) -> Path:
     return Path(project).resolve() if project else Path.cwd()
 
 
+def worktree_of(value: bool | str | None, root: Path) -> Path | bool:
+    """`true`/`false` (sent as booleans or as text) choose the default place; any other text is a path, relative to the project."""
+    if isinstance(value, bool) or value is None:
+        return bool(value)
+
+    word = value.strip().lower()
+
+    if word in ("true", "false"):
+        return word == "true"
+
+    path = Path(value).expanduser()
+
+    return path if path.is_absolute() else root / path
+
+
 def register_rules(mcp: Any) -> None:
     @tool(
         mcp,
@@ -76,13 +91,14 @@ def register(mcp: Any) -> None:
         .worktrees/ is not ignored by git. Pass the worktree's path as `project`
         to branches_audit, branches_push and pull_requests_open.
         """
-        branch = wired.gitflow(_root(project)).start(
+        root = _root(project)
+        branch = wired.gitflow(root).start(
             kind,
             code,
             slug,
             push=push,
             from_ref=from_ref,
-            worktree=worktree if isinstance(worktree, bool) else Path(worktree),
+            worktree=worktree_of(worktree, root),
         )
 
         return {
