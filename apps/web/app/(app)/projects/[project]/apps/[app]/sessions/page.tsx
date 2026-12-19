@@ -26,10 +26,7 @@ export default async function AppSessionsPage({ params, searchParams }: { params
       : [null, null];
 
     return (
-      <div className="flex h-[calc(100dvh-15rem)] min-h-[560px] flex-col">
-        <div className="mb-4 border-t border-border-subtle pt-4">
-          <h1 className="text-xl font-semibold leading-7">Sessions</h1>
-        </div>
+      <div className="flex h-[calc(100dvh-11rem)] min-h-[560px] flex-col">
         <SessionsView
           projectId={view.projectId}
           appId={view.appId}
