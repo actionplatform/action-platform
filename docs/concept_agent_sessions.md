@@ -39,10 +39,10 @@ A session keeps a timeline. The git-flow calls that name it with `session_id` jo
 |---|---|
 | `branch_created` | `branches_start`, `POST …/branches` |
 | `commit` | `branches_commit`, `POST …/commit` |
-| `push` | `branches_push`, `action-platform push`, `POST …/push` (queued job) |
+| `push` | `branches_push`, `action-platform branches push`, `POST …/push` (queued job) |
 | `pull_request_opened` | `pull_requests_open`, `POST …/pull-request` |
 | `pull_request_merged` | `pull_requests_merge` with `dry_run=false`, `POST …/merge` (queued job) |
-| `issue_created` | `branches_issue`, `action-platform issue`, `POST …/issues` |
+| `issue_created` | `branches_issue`, `action-platform branches issue`, `POST …/issues` |
 | `ci_run`, `test_result`, `note` | recorded by the client: `agent_sessions_record`, `POST …/agent-sessions/{id}/events` |
 
 A call that names no session joins the caller's own newest open session on that app, when there is one: the CLI, the MCP tools and the API need no `session_id`. Pass an empty `session_id` to opt a call out. When the lookup or the recording fails, the call still succeeds. A call naming a session of another app answers `404`, a closed session `409`, someone else's session without the maintainer role `403`; the call does not run. A dry run records nothing. The CLI takes `--session` or `AP_SESSION_ID`.

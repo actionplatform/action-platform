@@ -10,16 +10,16 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 |---|---|
 | `owner` | every permission: everything an `admin` has, plus `connect.manage` (Connect) and `settings.manage` (Settings, including deleting the organization and the platform's status under Settings → Status), and giving or taking the `owner` role, inviting or removing an owner. At least one per organization; the last one cannot be demoted or removed |
 | `admin` | every permission but `connect.manage` and `settings.manage`, on the organization and on every project and app |
-| `member` | no organization permission; what a member does on a project comes from their role in the team that owns it |
+| `member` | no organization permission beyond `hub.read`; what a member does on a project comes from their role in the team that owns it |
 
 ## Team roles
 
 | Role | Permissions on the team's projects |
 |---|---|
-| `maintainer` | `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write`, `secrets.delete`, `secrets.token`, `secrets.audit`, and `team.manage` on their team |
-| `deployer` | `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write` |
-| `developer` | `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write` (scopes of criticality `low` only: see below) |
-| `viewer` | read only, no secrets |
+| `maintainer` | `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write`, `secrets.delete`, `secrets.token`, `secrets.audit`, `hub.read`, `hub.publish`, `hub.admin`, and `team.manage` on their team |
+| `deployer` | `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write`, `hub.read`, `hub.publish` |
+| `developer` | `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write` (scopes of criticality `low` only: see below), `hub.read`, `hub.publish` |
+| `viewer` | read only, no secrets; `hub.read` |
 
 ## Permissions
 
@@ -39,6 +39,9 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 | `secrets.delete` | delete an app's secrets | the role on the project: `owner`, `admin`, `maintainer` |
 | `secrets.token` | issue and revoke the app's runtime tokens | the role on the project: `owner`, `admin`, `maintainer` |
 | `secrets.audit` | read the secrets access log | the role on the project: `owner`, `admin`, `maintainer` |
+| `hub.read` | find, download and install [Registry](concept_hub.md) items | every role |
+| `hub.publish` | create Registry items and publish their versions | `owner`, `admin`, and `maintainer`, `deployer`, `developer` in a team |
+| `hub.admin` | yank Registry versions | `owner`, `admin`, and `maintainer` in a team |
 
 `secrets.manage`, the permission these replace, is still accepted for one release: a check naming it holds only when all five are held. No API token reads a secret value; only a runtime token does, through the runtime endpoint.
 
@@ -87,7 +90,7 @@ Migration `0061` moved the platform-wide apps there: each was copied to every or
 | create a project | `project.manage`; see below |
 | give a project to another team | `project.manage` on the project and, on the target team, a maintainer (an owner or admin may pick any team); clearing the team takes `org.manage` |
 | delete a project, add and remove apps | `project.manage` on the project |
-| tear down a scope's stacks (`POST …/scopes/{name}/destroy`, what `action-platform destroy` asks on a [linked project](use_cli.md#on-a-linked-project)), or an app's with **Delete stacks** | `project.manage` and `app.release` on the project: owner, admin, maintainer; a token needs the `release` and `admin` scopes |
+| tear down a scope's stacks (`POST …/scopes/{name}/destroy`, what `action-platform deployments destroy` asks on a [linked project](use_cli.md#on-a-linked-project)), or an app's with **Delete stacks** | `project.manage` and `app.release` on the project: owner, admin, maintainer; a token needs the `release` and `admin` scopes |
 | create, change, switch on/off and delete an organization-wide [freeze](concept_freezes.md) | `org.manage`: owner, admin |
 | set the organization's time zone and every other organization setting, delete the organization | `settings.manage`: owner |
 | code hosts, CI hosts, OAuth apps, the GitHub App, plugin options, secret connections | `connect.manage`: owner |
@@ -144,10 +147,10 @@ A token's scope is unrelated to a deploy [scope](concept_scopes.md). It is chose
 
 | Scope | Unlocks |
 |---|---|
-| `read` | always present: list projects, apps, releases, branches, activity; `secrets.view` |
-| `write` | `app.configure`, `app.flow`, `app.sync`, `secrets.write` (scopes of criticality `low` only, unless the token also carries `release`) |
+| `read` | always present: list projects, apps, releases, branches, activity; `secrets.view`, `hub.read` |
+| `write` | `app.configure`, `app.flow`, `app.sync`, `hub.publish`, `secrets.write` (scopes of criticality `low` only, unless the token also carries `release`) |
 | `release` | `app.release`, `secrets.write`, `secrets.delete`, `secrets.token`, `secrets.audit` |
-| `admin` | `project.manage`, `team.manage`, `org.manage`, every `secrets.*` |
+| `admin` | `project.manage`, `team.manage`, `org.manage`, `hub.admin`, every `secrets.*` |
 
 A scope never widens a role: a `developer` with a `release` token still cannot release, an `owner` with a `read` token can only look. On a project the effective permissions are the role on the project ∩ the token's scope ∩ the token's project or app. The scopes a token may carry are the union over the organization role and every team role the person holds, in the chosen organization (a `maintainer` of any team can grant `admin`); the approval page offers only those, and `POST /api/v1/tokens` clamps the request the same way. With every organization chosen, a scope is offered only when each organization's roles can grant it.
 
@@ -170,7 +173,7 @@ Also chosen at approval.
 
 ## Identity tokens
 
-`POST /api/v1/identity/token` (what `action-platform deploy` hands to a cloud) needs `app.release`: on the project when the request names one, otherwise on at least one project the caller reaches (an organization-level `app.release`, held by owners and admins, also counts). A project the caller does not reach answers `404`.
+`POST /api/v1/identity/token` (what `action-platform deployments create` hands to a cloud) needs `app.release`: on the project when the request names one, otherwise on at least one project the caller reaches (an organization-level `app.release`, held by owners and admins, also counts). A project the caller does not reach answers `404`.
 
 ## Migration
 
@@ -186,4 +189,4 @@ Migration `0049` moved an existing organization to this model:
 
 Commits the platform makes (releases, configuration changes) use the organization's commit identity — Settings → **General** (commit identity), default `Action Platform <cloud@actionplatform.io>` — sent with every request that may commit. The API's `AP_GIT_AUTHOR_*` apply only when nothing arrives.
 
-See also: [service access](concept_service_access.md) for access on the services a team uses (code host, CI, error tracking), [web app](use_web.md) for the screens, [CLI](use_cli.md) for `login`, [MCP](use_mcp.md) for `whoami` and the organization tools, [architecture](contribute_architecture.md) for how credentials travel.
+See also: [service access](concept_service_access.md) for access on the services a team uses (code host, CI, error tracking), [web app](use_web.md) for the screens, [CLI](use_cli.md) for `login`, [MCP](use_mcp.md) for `organizations_whoami` and the organization tools, [architecture](contribute_architecture.md) for how credentials travel.

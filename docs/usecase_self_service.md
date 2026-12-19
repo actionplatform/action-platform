@@ -12,11 +12,11 @@ Handing out cloud credentials is a risk: keys leak, stay valid for months and do
 
 ## Solution
 
-- **Roles decide who may deploy.** `deployer`, `admin` and `owner` hold `app.release`; `developer` branches, commits and edits configuration; `viewer` reads.
+- **Roles decide who may deploy.** `maintainer`, `deployer`, `admin` and `owner` hold `app.release`; `developer` branches, commits and edits configuration; `viewer` reads.
 - **Scopes decide what may land where.** A `high` or `critical` scope refuses release candidates. Readiness blocks a release that cannot reach the scope.
 - **Credentials never leave the platform.** On AWS, the platform signs a short-lived token per deploy and the account trusts it through OpenID Connect. Nobody holds a key.
 - **Tokens are narrowed.** `action-platform login` mints a token with a scope (`read`, `write`, `release`, `admin`) and a reach (one organization, a project or an app) that never exceeds the role.
-- **Agents follow the same rules.** The MCP tools `release` and `deploy` default to dry runs and act with the token's permissions.
+- **Agents follow the same rules.** The MCP tools `releases_create` and `deployments_create` default to dry runs and act with the token's permissions.
 
 ## Workflow
 

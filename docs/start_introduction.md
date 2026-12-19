@@ -29,11 +29,11 @@ Action Platform makes that setup one step and keeps it the same afterwards:
 | Templates | Start a web app, static site, worker, job, automation, library, command-line tool, mobile or desktop app, docs site or browser extension in Python, Go, Node, Java, Kotlin, Ruby, PHP or Rust. Add your own template repositories. | [Templates](concept_templates.md) |
 | Adoption | Bring existing repositories, or a whole GitHub organization, onto the platform without rewriting their history or their CI. | [Adopting repositories](use_adopting.md) |
 | Git-flow | `<kind>/<code>` branches and Conventional Commits, checked by git hooks, CI and branch protection on the code host. | [Git-flow](concept_git_flow.md) |
-| Releases | Semantic versions from `LAST_VERSION`, release candidates from any branch other than `main`, changelog, tag and host release in one step. | [Releases](concept_releases.md) |
+| Releases | Semantic versions from `LAST_VERSION`, release candidates from any branch other than `main` or `master`, changelog, tag and host release in one step. | [Releases](concept_releases.md) |
 | Scopes | Named destinations of an app (`dev`, `staging`, `prod-eu`) with a criticality that decides which releases they accept. | [Scopes](concept_scopes.md) |
 | Deployments | Readiness checks before the deploy, a job that runs it, verification at the destination, a history of every deploy, whoever ran it. | [Deployments](concept_deployments.md) |
 | Cloud identity | Deploys to AWS Lambda through OpenID Connect. The platform stores no AWS access key. | [Cloud identity](concept_identity.md) |
-| Access | Organizations, teams and five roles. Tokens narrowed by scope and reach. Access to GitHub and other services kept in line with the roles. | [Access control](concept_access_control.md) |
+| Access | Organizations, teams, three organization roles and four team roles. Tokens narrowed by scope and reach. Access to GitHub and other services kept in line with the roles. | [Access control](concept_access_control.md) |
 | Plugins | Deploy targets, cloud overlays, tools and access providers shipped as Python packages. | [Plugins](use_plugins.md) |
 
 ## How it fits together
@@ -57,7 +57,7 @@ All three use the same core library, the same `platform.toml` and the same git-f
 | Surface | Use it for | Read |
 |---|---|---|
 | Web app | teams: projects, apps, releases, scopes, deployments, pipelines, members, connections | [Web](use_web.md) |
-| CLI | your terminal: `init`, `branch`, `pr`, `release`, `readiness`, `deploy`, and more | [CLI](use_cli.md) |
+| CLI | your terminal: `init`, `branches`, `pull-requests`, `releases`, `deployments`, and more | [CLI](use_cli.md) |
 | MCP server | AI agents such as Claude Code, Codex or Cursor, on a local repository or on a hosted platform | [MCP](use_mcp.md) |
 
 ## What it does not do

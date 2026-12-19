@@ -55,7 +55,7 @@ cd hello
 ## 3. Start a branch
 
 ```bash
-action-platform branch feature 1 hello
+action-platform branches start feature 1 hello
 ```
 
 This installs the git hooks, picks the base branch (`develop`, or `main` when there is no `develop`), pulls it and creates `feature/1-hello`.
@@ -80,8 +80,8 @@ action-platform gitflow audit
 ## 5. Open a pull request
 
 ```bash
-action-platform pr --dry-run
-action-platform pr
+action-platform pull-requests open --dry-run
+action-platform pull-requests open
 ```
 
 The dry run shows the target branch, the title and the body built from the commits. The second command opens the pull request. Merge it on GitHub; the CI checks `gitflow` and `conventional-commit` run on it.
@@ -90,11 +90,11 @@ The dry run shows the target branch, the title and the body built from the commi
 
 ```bash
 git checkout main && git pull
-action-platform release minor --dry-run
-action-platform release minor
+action-platform releases create minor
+action-platform releases create minor --yes
 ```
 
-The dry run prints the next version, `0.1.0` for a repository without tags, and the changelog generated from the commits. The second command writes `LAST_VERSION` and `CHANGELOG.md`, commits `chore(release): 0.1.0`, tags `v0.1.0`, pushes and publishes the release on GitHub. On any branch other than `main` or `master`, `release` cuts a candidate `X.Y.Z-rc.N` instead.
+Without `--yes` the command is a dry run: it prints the next version, `0.1.0` for a repository without tags, the changelog generated from the commits and the steps it would take. With `--yes` it commits `chore(release): 0.1.0` on a `release/0.1.0` branch, opens a pull request into `main`, merges it once its checks pass, tags the merge commit `v0.1.0`, pushes the tag and publishes the release on GitHub. The pull request carries `LAST_VERSION` and `CHANGELOG.md`. On any branch other than `main` or `master`, `releases create` cuts a candidate `X.Y.Z-rc.N` instead, committed on the branch itself.
 
 **Result:** release `v0.1.0` on GitHub with its changelog.
 

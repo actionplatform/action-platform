@@ -7,11 +7,11 @@ A release is a version of a repository, or of one component of it: a tag, a chan
 - The version lives in `LAST_VERSION` and follows semantic versioning.
 - On `main` or `master`, a release is stable: `X.Y.Z`. On any other branch, it is a candidate: `X.Y.Z-rc.N`.
 - The changelog is generated from the Conventional Commits since the last tag.
-- One command does the rest: write the files, commit, tag, push, publish on the host.
+- One command does the rest: write the files, commit, tag, push, publish on the host. It is a dry run until `--yes`.
 
 ```mermaid
 flowchart LR
-    R["release [level] [--component name]"] --> V{branch?}
+    R["releases create [level] [--component name]"] --> V{branch?}
     V -->|main / master| S["X.Y.Z"]
     V -->|other| RC["X.Y.Z-rc.N"]
     S & RC --> T["LAST_VERSION · CHANGELOG.md<br/>commit · tag · push · host release"]
@@ -20,12 +20,12 @@ flowchart LR
 ## Getting started
 
 ```bash
-action-platform release --dry-run      # the next version and its changelog
-action-platform release minor          # patch (default), minor, major, or an exact X.Y.Z
-action-platform release --rc           # force a candidate on main
+action-platform releases create              # a dry run: the next version, its changelog and the steps
+action-platform releases create minor --yes  # patch (default), minor, major, or an exact X.Y.Z
+action-platform releases create --rc --yes   # force a candidate on main
 ```
 
-In the web app: the app's **Releases** tab, **New release**. Over MCP: the `release` tool, a dry run by default.
+In the web app: the app's **Releases** tab, **New release**. Over MCP: the `releases_create` tool, a dry run by default.
 
 ## Components
 
@@ -44,7 +44,7 @@ path = "apps/api/app"
 | `[components.<name>]` | table | no | — | one component; `<name>` is its tag prefix (`<name>/vX.Y.Z`) |
 | `path` | string | no | the component's name | directory holding its `LAST_VERSION` and `CHANGELOG.md`; only commits that touch it enter its changelog |
 
-`action-platform release --component api patch` cuts `api/vX.Y.Z`. Without `--component`, the release is the repository itself (`vX.Y.Z`), and its changelog excludes every component path. This repository uses three components; [Development › Releasing this repository](contribute_development.md#releasing-this-repository) shows them.
+`action-platform releases create --component api patch --yes` cuts `api/vX.Y.Z`. Without `--component`, the release is the repository itself (`vX.Y.Z`), and its changelog excludes every component path. This repository uses three components; [Development › Releasing this repository](contribute_development.md#releasing-this-repository) shows them.
 
 ## What a release does
 
@@ -56,7 +56,7 @@ path = "apps/api/app"
    - **On a branch git-flow protects** (`main`, `master`, `develop`), nothing is pushed to that branch:
      1. The release first reads the branch's rules on the host and refuses with the reason when they ask for something the platform cannot give alone: approving reviews, a code owner review, the merge queue.
      2. It commits on `release/X.Y.Z` (`release/<name>-X.Y.Z` for a component) and pushes that branch.
-     3. It opens a pull request into the base and checks it against the gates `merge_pull_request` uses: open, not a draft, CI green on its head, no missing or requested-changes reviews, git-flow on its branches and commits. While CI runs it waits, for up to an hour. A pull request on which no check reports is merged after about two minutes.
+     3. It opens a pull request into the base and checks it against the gates `pull_requests_merge` uses: open, not a draft, CI green on its head, no missing or requested-changes reviews, git-flow on its branches and commits. While CI runs it waits, for up to an hour. A pull request on which no check reports is merged after about two minutes.
      4. The host merges the pull request with the method git-flow gives a `release/*` branch: `merge` by default, or what `[gitflow.merge] release` names.
      5. The release tags the merge commit, pushes the tag, publishes the release on the source host and only then deletes `release/X.Y.Z`. A host that refuses the deletion is asked twice more, two seconds apart; when the branch still stays, the release is merged, tagged and published all the same, and the result carries the reason in `warnings` (the CLI prints it, the job result and the MCP answer include it) so the branch can be deleted by hand.
 
@@ -70,15 +70,15 @@ path = "apps/api/app"
    Neither path needs a bypass of the branch's rules.
 6. When a CI server (Jenkins) is connected to the app, starts its job with the new version as the `version` parameter, waits for it, and fails with `CI <name> failed` when the build fails.
 
-In the web app the release card offers a **Component** field when `platform.toml` declares components — the repository itself or one of them, each with its own current version, tag prefix (`api/v…`) and changelog; the releases list badges every component release with its name and marks the latest of each. The CLI takes `--component`, the API and the remote MCP `release` tool `component`.
+In the web app the release card offers a **Component** field when `platform.toml` declares components — the repository itself or one of them, each with its own current version, tag prefix (`api/v…`) and changelog; the releases list badges every component release with its name and marks the latest of each. The CLI takes `--component`, the API and the remote MCP `releases_create` tool `component`.
 
 The hosted API cuts a release without the app's clone. On GitHub and GitLab it reads the branch's head and tags from the remote, the commits since the last tag from the host's compare API, and commits the bumped files, opens and merges the pull request and makes the tag and the release through the host's API, following step 5 above. On Bitbucket, for an app without host credentials, and for a repository with components, it clones the branch into a temporary folder, runs the steps above there and deletes the folder after. On github.com, when the organization's GitHub App is installed on the repository with *Contents* and *Pull requests: Read and write*, every branch, commit, pull request, merge, tag and release a hosted release writes is written with an installation token of that app, so GitHub shows the app, not a person, as the actor; otherwise, and on GitLab and Bitbucket, with the app's code host connection. The web form and the API also take a release **name** and Markdown **notes**, which go above the generated changelog in `CHANGELOG.md` and on the host.
 
-`--dry-run` stops after step 3 and prints the version, the changelog and the steps the release would take. The API and both MCP `release` tools return those steps as `steps`, and the pull request's URL as `pull_request`. A hosted release runs as a job: the remote MCP tool follows it for 15 minutes, then answers with its job id for `job_status` and `job_logs`.
+`--dry-run` stops after step 3 and prints the version, the changelog and the steps the release would take. The API and both MCP `releases_create` tools return those steps as `steps`, and the pull request's URL as `pull_request`. A hosted release runs as a job: the remote MCP tool follows it for 15 minutes, then answers with its job id for `job_status` and `job_logs`.
 
 ## Deploys ship releases
 
-A deploy names a version — `action-platform deploy --version X.Y.Z`, the `version` field of `POST /api/v1/apps/{id}/deploy`, the release picked in the web — or takes the tag HEAD sits on; anything else is refused. The tag is checked out for the build and the deploy, so what runs in the cloud is always a commit the release process produced, reproducible from the tag alone.
+A deploy names a version — `action-platform deployments create --version X.Y.Z`, the `version` field of `POST /api/v1/apps/{id}/deploy`, the release picked in the web — or takes the tag HEAD sits on; anything else is refused. The tag is checked out for the build and the deploy, so what runs in the cloud is always a commit the release process produced, reproducible from the tag alone.
 
 One deploy at a time per scope: a deploy to a scope where another one is queued or running is queued behind it and starts when it finishes; another scope goes ahead. On the platform a deploy never carries a cloud key: the worker signs a token about the app and the target exchanges it for credentials — see [identity](concept_identity.md).
 

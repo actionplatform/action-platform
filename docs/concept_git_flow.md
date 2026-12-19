@@ -50,11 +50,11 @@ Rules the hooks, CI and the code host apply: branch names are `<kind>/<code>[-sl
 What the audit (`action-platform gitflow audit`, the app's *Branch policy* card) looks at: on a work branch, the commits since it left `develop`/`main`; on `main`, `master` or `develop`, the commits after the last tag — and once `platform.toml` is in the history, only those on the path down from the commit that added it. A repository imported with years of commits in another style is not asked to rewrite them, and merged pull requests are not "direct commits". The hooks, not the audit, are what stop a commit landing on a protected branch.
 
 ```bash
-action-platform branch feature 42 login     # develop → pull → feature/42-login → push
-action-platform gitflow audit               # audit branch + commits
-action-platform pr                          # target and body from the rules and the commits
-action-platform pr                          # run again: the audit, then the new commits pushed to the pull request already open
-action-platform release patch               # rc off main, stable on main
+action-platform branches start feature 42 login   # develop → pull → feature/42-login → push
+action-platform gitflow audit                     # audit branch + commits
+action-platform pull-requests open                # target and body from the rules and the commits
+action-platform pull-requests open                # run again: the audit, then the new commits pushed to the pull request already open
+action-platform releases create patch --yes       # rc off main/master, stable on them; a dry run without --yes
 ```
 
 ## Keeping develop in sync
@@ -63,12 +63,12 @@ A `release/…` or `hotfix/…` branch merged into `main` must also reach `devel
 
 What counts as missing: the commits of `main`/`master` whose change `develop` does not hold. Nothing is missing when merging the stable branch into `develop` would leave `develop`'s files as they are; otherwise a commit is missing when it is not on `develop` and no commit of `develop` carries the same patch (`git patch-id`), so a hotfix squashed or cherry-picked into `develop` counts as there. Merge commits and commits without content (an empty `chore(release):`) are never listed.
 
-- The audit (`action-platform gitflow audit`, `gitflow_audit`) prints `develop behind <main>: N commit(s)` with their subjects, from the last fetch; it does not fail on it.
-- A release from any branch but `main`, `master` or `support/*` is refused while that branch lacks a commit of the stable branch, and the refusal lists them (up to 20): `action-platform release` compares against `origin/<main>` after fetching it; the hosted platform (the app's Release action, the `release` MCP tool, its dry run included) answers on a blobless clone when the code host's compare lists anything, and the compare alone (merge commits left out) when that clone fails. When a back-merge pull request is already open, the refusal names it.
-- On the hosted platform the *Branch policy* card and `gitflow_audit` show `develop behind <main>: N commits` the same way, refreshed with the app's snapshot.
+- The audit (`action-platform gitflow audit`, `branches_audit`) prints `develop behind <main>: N commit(s)` with their subjects, from the last fetch; it does not fail on it.
+- A release from any branch but `main`, `master` or `support/*` is refused while that branch lacks a commit of the stable branch, and the refusal lists them (up to 20): `action-platform releases create` compares against `origin/<main>` after fetching it; the hosted platform (the app's Release action, the `releases_create` MCP tool, its dry run included) answers on a blobless clone when the code host's compare lists anything, and the compare alone (merge commits left out) when that clone fails. When a back-merge pull request is already open, the refusal names it.
+- On the hosted platform the *Branch policy* card and `branches_audit` show `develop behind <main>: N commits` the same way, refreshed with the app's snapshot.
 - A release readiness check of a pre-release (`X.Y.Z-rc.N`) adds `synced`: a warning, never a block, listing the commits the host's compare shows on the stable branch and not at the tag — deploying it would undo them on that scope.
 - A release readiness check of a stable tag adds `synced` too: a warning, never a block, when the stable branch has commits past the tag (a promotion merged after it was cut), listing them and pointing to a new patch release from the stable branch.
-- A stable release on `main`/`master` (`action-platform release`, the `release` MCP tool, the app's Release action, dry runs included) is refused while another promotion pull request into that branch is open — head `develop`, `release/*` or `hotfix/*`, the release's own `release/<version>` left out — naming each one: merged after the tag, it would move the stable branch past it. Merge or close it first. A host that does not list pull requests, or fails to, skips this check.
+- A stable release on `main`/`master` (`action-platform releases create`, the `releases_create` MCP tool, the app's Release action, dry runs included) is refused while another promotion pull request into that branch is open — head `develop`, `release/*` or `hotfix/*`, the release's own `release/<version>` left out — naming each one: merged after the tag, it would move the stable branch past it. Merge or close it first. A host that does not list pull requests, or fails to, skips this check.
 
 ### Promoting develop to the stable branch
 
@@ -85,7 +85,7 @@ The back-merge into `develop` is queued by the merge into the stable branch and 
 
 ### Automatic back-merge
 
-On the hosted platform, when the platform merges a pull request into `main`/`master` (`merge_pull_request`, `action-platform merge`) or cuts a stable release there, and the repository has a `develop` branch, it queues a `back_merge` job:
+On the hosted platform, when the platform merges a pull request into `main`/`master` (`pull_requests_merge`, `action-platform pull-requests merge`) or cuts a stable release there, and the repository has a `develop` branch, it queues a `back_merge` job:
 
 1. it skips when `develop` already holds every change of the stable branch, or when a back-merge of the app is still open (that one is checked again instead);
 2. it starts `chore/sync-<main>-<ref>` at the stable branch's head — `<ref>` is the released version, or the first 7 characters of the merge commit — and opens a pull request from it into `develop` listing the missing commits;
@@ -103,23 +103,23 @@ Sync develop does the same on demand (`POST /api/v1/projects/{project}/apps/{app
 
 ## Pushing commits made on your machine
 
-`commit_changes` commits only what the platform's tools changed. A change made in the local checkout — a lockfile regenerated by the package manager, a patched source file — reaches the code host with `action-platform push` or the `push_branch` MCP tool:
+`branches_commit` commits only what the platform's tools changed. A change made in the local checkout — a lockfile regenerated by the package manager, a patched source file — reaches the code host with `action-platform branches push` or the `branches_push` MCP tool:
 
 ```bash
-action-platform push package.json package-lock.json -m "fix(deps): bump lodash to 4.17.21"
-action-platform push --pr --body "Fixes GHSA-…"   # also open the pull request, or update the open one
+action-platform branches push package.json package-lock.json -m "fix(deps): bump lodash to 4.17.21"
+action-platform branches push --pr --body "Fixes GHSA-…"   # also open the pull request, or update the open one
 ```
 
 The named files are committed (staged by name, the message checked as a Conventional Commit, refused on a protected branch), the branch passes the git-flow audit, and then:
 
-- logged in to a platform (`action-platform login`), the commits origin does not have travel as a git bundle to the app's `push` route; the platform audits them again in a temporary clone and pushes with its own credentials for the code host (see below) as a `push` job (`app.flow`, the `write` scope), listed with its author under the app's jobs — the remote `push_branch` tool does the same from the checkout it is pointed at;
-- otherwise, or with `--local`, git pushes with this machine's credentials (the local `push_branch` tool), and no job records it.
+- logged in to a platform (`action-platform login`), the commits origin does not have travel as a git bundle to the app's `push` route; the platform audits them again in a temporary clone and pushes with its own credentials for the code host (see below) as a `push` job (`app.flow`, the `write` scope), listed with its author under the app's jobs — the remote `branches_push` tool does the same from the checkout it is pointed at;
+- otherwise, or with `--local`, git pushes with this machine's credentials (the local `branches_push` tool), and no job records it.
 
-Either way the push is a fast-forward: a branch that diverged from origin is refused, never forced. For vulnerable dependencies the platform can also do the whole fix itself: `open_security_fix_pr` queues a `security_fix` job that bumps them, relocks with the package manager in a temporary clone and opens the pull request.
+Either way the push is a fast-forward: a branch that diverged from origin is refused, never forced. For vulnerable dependencies the platform can also do the whole fix itself: `security_open` queues a `security_fix` job that bumps them, relocks with the package manager in a temporary clone and opens the pull request.
 
 ## Merging a pull request
 
-`merge_pull_request` (remote MCP) and `action-platform merge <number> [--app id|name] [--merge|--yes]` merge a pull request through the hosted platform, with its credentials for the code host. On github.com, when the organization's GitHub App is installed on the repository with *Contents* and *Pull requests: Read and write*, those credentials are an installation token of that app for every branch, push, commit, pull request, merge, tag and release the platform writes (`start_branch`, `push_branch`, `commit_changes`, `open_pull_request`, `merge_pull_request`, `release`, change runs, fix and back-merge pull requests), so GitHub shows the app as the actor; otherwise, and on GitLab and Bitbucket, they are the app's code host connection. Both are dry runs until asked (`dry_run=false`, `--merge`): the dry run lists what blocks the merge and the method it would use. `merge --yes` runs the dry run and, only when nothing blocks, the merge in the same call; it skips no gate, approval or freeze, and a blocked pull request is not merged. Each reason is concrete: on GitHub a CI gate names the checks that are queued or running, with how long each has waited when GitHub gives a start time, or the checks that failed; a branch that does not merge cleanly says so; and when GitHub reports the pull request as blocked and no gate explains it, the plan says the host gives no cause instead of naming one. GitLab and Bitbucket report only the pipeline's state, so their reasons stay at that level. A merge needs `app.release` in the caller's role and the `release` scope on the token, like a release, and runs as a `merge` job on the worker, so it is listed with its author under the app's jobs.
+`pull_requests_merge` (remote MCP) and `action-platform pull-requests merge <number> [--app id|name] [--merge|--yes]` merge a pull request through the hosted platform, with its credentials for the code host. On github.com, when the organization's GitHub App is installed on the repository with *Contents* and *Pull requests: Read and write*, those credentials are an installation token of that app for every branch, push, commit, pull request, merge, tag and release the platform writes (`branches_start`, `branches_push`, `branches_commit`, `pull_requests_open`, `pull_requests_merge`, `releases_create`, change runs, fix and back-merge pull requests), so GitHub shows the app as the actor; otherwise, and on GitLab and Bitbucket, they are the app's code host connection. Both are dry runs until asked (`dry_run=false`, `--merge`): the dry run lists what blocks the merge and the method it would use. `merge --yes` runs the dry run and, only when nothing blocks, the merge in the same call; it skips no gate, approval or freeze, and a blocked pull request is not merged. Each reason is concrete: on GitHub a CI gate names the checks that are queued or running, with how long each has waited when GitHub gives a start time, or the checks that failed; a branch that does not merge cleanly says so; and when GitHub reports the pull request as blocked and no gate explains it, the plan says the host gives no cause instead of naming one. GitLab and Bitbucket report only the pipeline's state, so their reasons stay at that level. A merge needs `app.release` in the caller's role and the `release` scope on the token, like a release, and runs as a `merge` job on the worker, so it is listed with its author under the app's jobs.
 
 It merges only when every gate passes:
 
@@ -144,7 +144,7 @@ Commit messages and pull request text never mention AI or AI tools: no Claude, C
 
 ## Kinds
 
-`feature bugfix hotfix release support chore docs refactor test ci perf` — branch names are `<kind>/<code>[-slug]`; `<code>` is the issue or ticket (`42`, `PROJ-7`, `0.3.2` for a release). On the hosted platform, `create_issue` (remote MCP) and `action-platform issue "title"` open the issue on the app's GitHub or GitLab repository and answer its number; the platform records it, with who asked, among the app's jobs.
+`feature bugfix hotfix release support chore docs refactor test ci perf` — branch names are `<kind>/<code>[-slug]`; `<code>` is the issue or ticket (`42`, `PROJ-7`, `0.3.2` for a release). On the hosted platform, `branches_issue` (remote MCP) and `action-platform branches issue "title"` open the issue on the app's GitHub or GitLab repository and answer its number; the platform records it, with who asked, among the app's jobs.
 
 ## Where the rules live
 
@@ -161,7 +161,7 @@ Each hook is a short POSIX `sh` script that runs `python -m action_platform hook
 
 Hooks you already had are kept: an existing `pre-commit`, `commit-msg` or `pre-push` that is not ours is renamed to `<name>.pre-action-platform` and still runs after the platform's check. When `core.hooksPath` points at an unversioned directory the hooks go there instead of `.git/hooks`; when it points at a versioned one (Husky's `.husky/`, lefthook) nothing is touched and git-flow is enforced by CI only — the CLI says so.
 
-Commits allowed on protected branches: `chore(release): …`, `chore(platform): …` and `chore: bootstrap …`. Merge and revert commits are exempt from the Conventional Commit check, not from this rule. The platform's commit endpoint (`commit_changes`) is stricter: it refuses every commit on a protected branch, `chore(platform):` included, unless the request sets `direct`, which needs `app.release`; otherwise the changes go on a new branch with a pull request.
+Commits allowed on protected branches: `chore(release): …`, `chore(platform): …` and `chore: bootstrap …`. Merge and revert commits are exempt from the Conventional Commit check, not from this rule. The platform's commit endpoint (`branches_commit`) is stricter: it refuses every commit on a protected branch, `chore(platform):` included, unless the request sets `direct`, which needs `app.release`; otherwise the changes go on a new branch with a pull request.
 
 ## Enforced on the code host
 
@@ -184,16 +184,16 @@ branches = ["main", "develop"]   # optional; default: whichever of main, master 
 | Release branches | ruleset `action-platform git-flow releases` on `release/**`: `creation`, `update`, `deletion`, `non_fast_forward`, the GitHub App the only bypass actor | **not active** | **not active** |
 | Branch deletion (every branch) | **not active**, see below | **not active** | **not active** |
 
-**Release branches and branch deletion.** On GitHub a second ruleset, `action-platform git-flow releases`, covers every `release/**` branch with `creation`, `update`, `deletion` and `non_fast_forward`, the GitHub App its only bypass actor: only the platform creates a `release/<version>` branch, pushes its release commit and deletes it after the merge. A person's token, a local `git push` and the app's code host connection are refused on `release/**`, so a release needs the GitHub App installed on the repository with *Contents* and *Pull requests* write; a local `action-platform release` on a project not linked to a platform cannot create the branch once the ruleset is applied.
+**Release branches and branch deletion.** On GitHub a second ruleset, `action-platform git-flow releases`, covers every `release/**` branch with `creation`, `update`, `deletion` and `non_fast_forward`, the GitHub App its only bypass actor: only the platform creates a `release/<version>` branch, pushes its release commit and deletes it after the merge. A person's token, a local `git push` and the app's code host connection are refused on `release/**`, so a release needs the GitHub App installed on the repository with *Contents* and *Pull requests* write; a local `action-platform releases create --yes` on a project not linked to a platform cannot create the branch once the ruleset is applied.
 
 `hotfix/*` stays open, and no ruleset blocks deleting other branches, because a ruleset can exempt only the GitHub App and the flows that create and delete those branches act as a person:
 
 - people push their fixes to `hotfix/*` and, after rewording commits, force-push them (`git push --force-with-lease`);
 - GitHub's *Automatically delete head branches* stops deleting a branch a ruleset protects, and the git-flow fix for a misnamed branch deletes the old name with `git push origin --delete`.
 
-`protection_status` lists them as `release_branches` (native when the ruleset is active, covers `release/**`, has the four rules and exempts only the GitHub App; anything else is drift) and `branch_deletion` (inactive, with this reason). `main`, `master` and `develop` keep their own deletion block. GitLab and Bitbucket report both as inactive: the platform sets them only on GitHub.
+`branches_protection` lists them as `release_branches` (native when the ruleset is active, covers `release/**`, has the four rules and exempts only the GitHub App; anything else is drift) and `branch_deletion` (inactive, with this reason). `main`, `master` and `develop` keep their own deletion block. GitLab and Bitbucket report both as inactive: the platform sets them only on GitHub.
 
-**Long-lived branches without a deletion block.** When the `deletion` rule does not hold `main`, `master` and `develop` — a private repository on GitHub Free, which cannot have rulesets, a missing ruleset or one that leaves a branch out — *Automatically delete head branches* would delete `develop` the moment a `develop` → `main` pull request is merged, on GitHub or through the platform. Applying protection then turns `delete_branch_on_merge` off on the repository, the one guard such a plan allows, and lists it under `changes`; `protection_status` reports the combination as drift naming that fix until it is applied. Where the rule is active the setting is left alone, so feature branches keep being deleted on merge. A merge run by the platform (`pull_requests_merge`) whose head is `main`, `master` or `develop` checks the same on the head itself: when GitHub would delete it and nothing protects it, the dry run says so and the merge turns `delete_branch_on_merge` off before merging; a head the host deleted anyway is recreated at the merged commit.
+**Long-lived branches without a deletion block.** When the `deletion` rule does not hold `main`, `master` and `develop` — a private repository on GitHub Free, which cannot have rulesets, a missing ruleset or one that leaves a branch out — *Automatically delete head branches* would delete `develop` the moment a `develop` → `main` pull request is merged, on GitHub or through the platform. Applying protection then turns `delete_branch_on_merge` off on the repository, the one guard such a plan allows, and lists it under `changes`; `branches_protection` reports the combination as drift naming that fix until it is applied. Where the rule is active the setting is left alone, so feature branches keep being deleted on merge. A merge run by the platform (`pull_requests_merge`) whose head is `main`, `master` or `develop` checks the same on the head itself: when GitHub would delete it and nothing protects it, the dry run says so and the merge turns `delete_branch_on_merge` off before merging; a head the host deleted anyway is recreated at the merged commit.
 
 Each rule is reported as **native** (the host refuses it), **check** (a required CI check refuses it) or **inactive**, with the reason — a plan that lacks the feature, a permission the connection does not have, a check the repository's CI does not run. The platform never shows a rule as enforced when the host did not accept it.
 

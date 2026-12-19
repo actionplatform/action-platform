@@ -26,6 +26,9 @@ The website renders these pages at [actionplatform.io/docs](https://actionplatfo
 | [Access control](concept_access_control.md) | roles, permissions, token scopes and reach |
 | [Service access](concept_service_access.md) | access on GitHub and other services, kept in line with roles |
 | [Secrets](concept_secrets.md) | the secrets service: connections to backend plugins, the catalog per scope, permissions, the access log |
+| [Approvals](concept_approvals.md) | policy holds a deploy until the people it resolves to decide |
+| [Freezes](concept_freezes.md) | windows in which changes to a destination are refused |
+| [Agent sessions](concept_agent_sessions.md) | one coding agent's run on one app, and what it leaves behind |
 | [Hub](concept_hub.md) | the Registry: skills, plugins and assets an organization publishes, the quality gate, targets, permissions |
 | [Observability](concept_observability.md) | instance health and Sentry per component |
 | [Plugins](use_plugins.md) | what a plugin adds, its options, the index |

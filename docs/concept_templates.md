@@ -8,17 +8,17 @@ action-platform init --list
 
 | Type | Stacks | Ready with |
 |------|--------|-----------|
-| `web` | python (FastAPI, FastMCP, remote MCP with OAuth bearer auth), go (Gin), node (Fastify, React, React + Vite), java (Spring), kotlin (Spring), ruby (Sinatra) | `/health` (never `/ping` — API Gateway keeps that path on `execute-api`), versioned API, tests, lint, CI |
-| `library` | python, go, php, node, java, rust | packaging, version test, publish workflow |
+| `web` | python (FastAPI, FastMCP, remote MCP with OAuth bearer auth, Strawberry GraphQL, Django, Flask), go (Gin, chi, gRPC), node (React, React + Vite, Fastify, Express, NestJS, Hono, Next.js), java (Spring, Quarkus), kotlin (Spring), ruby (Sinatra, Rails), php (Laravel, Slim), rust (Axum), csharp (ASP.NET), elixir (Phoenix), scala (http4s), swift (Vapor) | `/health` (never `/ping` — API Gateway keeps that path on `execute-api`), versioned API, tests, lint, CI |
+| `library` | python (Poetry, Typer), go (module, Cobra), php (Composer), node (npm), java (Maven), rust (Cargo) | packaging, version test, publish workflow |
 | `automation` | python (basic, scheduled) | `python -m app` entrypoints, tests per task |
-| `job` | python (basic) | runs once and exits with a status code, logs to stdout, config from env, tests; cron, Dokploy and Jenkinsfile schedule examples |
+| `job` | python (basic, lambda) | runs once and exits with a status code, logs to stdout, config from env, tests; cron, Dokploy and Jenkinsfile schedule examples |
 | `docs` | mkdocs, markdown | mkdocs: Material theme, strict build in CI; markdown: plain pages, `AGENTS.md`/`CLAUDE.md`, an example agent skill, link and format checks in CI, no build |
-| `plugin` | chrome | Manifest V3, popup, background, tests, store zip |
-| `static` | from the templates repository | a site built to files, served from a CDN or object storage |
-| `worker` | from the templates repository | a long-running process that consumes a queue |
-| `cli` | from the templates repository | a command-line app released as binaries on GitHub releases |
-| `mobile` | from the templates repository | an Expo / React Native app built and submitted through EAS |
-| `desktop` | from the templates repository | a Tauri app released as installers on GitHub releases |
+| `plugin` | chrome, wordpress | chrome: Manifest V3, popup, background, tests, store zip |
+| `static` | astro | a site built to files, served from a CDN or object storage |
+| `worker` | python (queue) | a long-running process that consumes a queue |
+| `cli` | go (Cobra) | a command-line app released as binaries on GitHub releases |
+| `mobile` | expo | an Expo / React Native app built and submitted through EAS |
+| `desktop` | tauri | a Tauri app released as installers on GitHub releases |
 | `empty` | — | `platform.toml` + code quality only |
 
 | Cloud | Comes from | For | Adds |
@@ -26,7 +26,7 @@ action-platform init --list
 | `aws/lambda` | the [apx-aws](https://github.com/actionplatform/apx-aws) plugin | `web` in Python, Node, Go, Java, Kotlin (Ruby deploys with docker) | `template.yaml` (SAM, HTTP API, the Lambda Web Adapter layer), `samconfig.toml`, a `Makefile`, example IAM policies, an optional deploy workflow ([Deploy to AWS Lambda](guide_aws_lambda.md)) |
 | `dokploy` | the [apx-dokploy](https://github.com/actionplatform/apx-dokploy) plugin | `web` in Python, Node, Go, Java, Kotlin, Ruby | a Dockerfile, compose file, `DEPLOY.md` and a GitHub workflow that publishes the image on every release |
 | `aws/amplify` | the templates repository | `web` in Node | `amplify.yml`, security headers, start-job workflow, IAM policy |
-| `docker` | the templates repository | `web` in Python, Node, Go, Java, Kotlin, Ruby | Dockerfile per language, compose |
+| `docker` | the templates repository | `web` in Python, Node, Go, Java, Kotlin, Ruby, PHP, Rust, C# | Dockerfile per language, compose |
 
 A type is whatever `projects/<type>/...` the index lists: a new one needs no platform change. The index's `types` rows (`id`, `label`, `description`, `scope_kind`) describe them; for a type the index leaves out the platform uses its own label, description and default scope kind:
 
@@ -59,7 +59,7 @@ An installed plugin's overlays join the catalog next to the repository's.
       "framework": "FastAPI", "language": "python", "description": "FastAPI + uvicorn + pydantic", "default": true }
   ],
   "clouds": [
-    { "id": "docker", "description": "Dockerfile on the build/runtime images + docker-compose", "types": ["web"], "languages": ["python", "node", "go", "java", "kotlin", "ruby"] }
+    { "id": "docker", "description": "Dockerfile on the build/runtime images + docker-compose", "types": ["web"], "languages": ["python", "node", "go", "java", "kotlin", "ruby", "php", "rust", "csharp"] }
   ],
   "services": [
     { "id": "postgres", "description": "PostgreSQL database", "providers": ["docker", "aws-rds"] }
@@ -67,7 +67,7 @@ An installed plugin's overlays join the catalog next to the repository's.
 }
 ```
 
-`action-platform init` clones (and caches) the repository, reads the index, renders `projects/<type>/<stack>/<template>` with cookiecutter and, with `--cloud`, overlays `cloud/<provider>/<service>` on top. The web app's **Templates** catalog and **Create project** wizard read the same index through the API's `/api/matrix`.
+`action-platform init` clones (and caches) the repository, reads the index, renders `projects/<type>/<stack>/<template>` with cookiecutter and, with `--cloud`, overlays `cloud/<provider>/<service>` on top. The web app's **Templates** catalog and **Create project** wizard read the same index through the API's `GET /api/matrix`.
 
 Every template ships `platform.toml`, `.code_quality/`, `AGENTS.md`, tests and a CI file for the chosen provider that calls the shared [ci-scripts](https://github.com/actionplatform/ci-scripts).
 
@@ -81,9 +81,9 @@ The official catalog always comes from [actionplatform/templates](https://github
 | Where | How |
 |---|---|
 | Web app | Templates → **Template repositories** → *Add repository* (name, git URL, branch or tag). Owners and admins only. Private repositories are cloned with the organization's connected source host. Every template, cloud and service then shows its source; the wizard, Configuration and the cloud overlays use the right repository automatically. |
-| CLI | `action-platform init --source https://github.com/acme/templates.git@main` (also `cloud set --source`, `service add --source`). |
-| MCP (local) | `list_matrix(source="url[@ref]")`, then the same `source` on `init_project`, `cloud_set`, `service_add`. |
-| MCP (remote) | `list_matrix` already merges the organization's repositories; pass the source's `name` to `init_app`, `set_cloud`, `add_service`. |
+| CLI | `action-platform init --source https://github.com/acme/templates.git@main` (also `cloud set --source`, `services add --source`). |
+| MCP (local) | `templates_list(source="url[@ref]")`, then the same `source` on `projects_init`, `apps_cloud`, `services_add`. |
+| MCP (remote) | `templates_list` already merges the organization's repositories; pass the source's `name` to `apps_init`, `apps_cloud`, `services_add`. |
 
 Names are unique per organization and `official` is reserved. A repository that cannot be cloned shows as *Unavailable* with the error, without hiding the others.
 
@@ -93,7 +93,7 @@ A template repository belongs to the organization that added it:
 
 - `/api/v1` reads a `source` — a name, or `{name, url, ref}` — only from the calling organization's own list. A name it does not have, or a `url`/`ref` that differs from the one registered under that name, answers `400 template source <name> not found`, even when another organization added that URL.
 - The API keeps each organization's clones in a directory of its own (`~/.cache/action-platform/sources/owners/<hash of the organization id>/<hash of url@ref>`). Two organizations that add the same URL get two clones, each fetched with its own organization's source host.
-- Every read (`GET /api/v1/matrix`, `apps/init`, `apps/{id}/cloud`, `apps/{id}/services`) fetches the repository with the organization's current credentials first. When that fetch fails the clone is deleted and the call fails; the copy on disk is never served instead. The CLI and the local MCP keep their own cache and still fall back to it offline.
+- Every read (`GET /api/matrix`, `apps/init`, `apps/{id}/cloud`, `apps/{id}/services`) fetches the repository with the organization's current credentials first. When that fetch fails the clone is deleted and the call fails; the copy on disk is never served instead. The CLI and the local MCP keep their own cache and still fall back to it offline.
 
 A clone is kept only while the organization can still read the repository. It is deleted when:
 

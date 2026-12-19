@@ -13,7 +13,7 @@ What the platform says when it refuses something, what it means and what to do. 
 
 ## Releases
 
-**`working tree is dirty`** (CLI release) / **`working tree is dirty — commit or stash first`** (`branch`) / **`working tree is dirty — commit or discard changes before releasing from another branch`** (platform) — a release or a new branch refuses a clone with uncommitted changes. On the platform this means pending edits: **Commit changes** or **Discard changes** under the app's **Settings › Deploy**, then retry.
+**`working tree is dirty`** (CLI release) / **`working tree is dirty — commit or stash first`** (`branches start`) / **`working tree is dirty — commit or discard changes before releasing from another branch`** (platform) — a release or a new branch refuses a clone with uncommitted changes. On the platform this means pending edits: **Commit changes** or **Discard changes** under the app's **Settings › Deploy**, then retry.
 
 **`tag vX.Y.Z already exists`** / **`X.Y.Z is already the current version`** — the version was released before, locally or on `origin`. Pick the next increment, or delete the stale tag on the remote when the earlier release was undone by hand.
 
@@ -81,7 +81,7 @@ What the platform says when it refuses something, what it means and what to do. 
 
 ## Git-flow
 
-**The hook refuses a commit** — the message is not a Conventional Commit (`feat(scope): subject`), or the branch is `main`/`master`/`develop`, where the rules forbid committing. `action-platform branch <kind> <code> [slug]` starts a branch of the right kind from the right base ([git-flow](concept_git_flow.md)).
+**The hook refuses a commit** — the message is not a Conventional Commit (`feat(scope): subject`), or the branch is `main`/`master`/`develop`, where the rules forbid committing. `action-platform branches start <kind> <code> [slug]` starts a branch of the right kind from the right base ([git-flow](concept_git_flow.md)).
 
 **`cannot find a default branch (main or master)`** — the repository has neither. Create and push one; the platform reads the default branch from the remote.
 

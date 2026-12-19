@@ -4,7 +4,7 @@ An **approval policy** says, per action, whether it waits for an approval, who a
 
 The platform holds every action of the policy for an approval: deploys, rollbacks, releases, merges to the default branch, team membership changes and app settings changes. Each row is `enforced: true`.
 
-The CLI's `deploy`, `rollback` and `release` and the local MCP server's tools of the same names obey it on a [linked project](use_cli.md#on-a-linked-project) (logged in, and the checkout's git remote is an app on the platform): they run on the platform and a held one prints `waiting for approval: <id>`; `merge` always goes through the platform. An unlinked project runs them locally, with no approval. No action of the policy holds a tear-down: `action-platform destroy` on a linked project (`POST …/scopes/{name}/destroy`) and **Delete stacks** answer to permissions and freezes, never wait for an approval.
+The CLI's `deployments create`, `deployments rollback` and `releases create` obey it on a [linked project](use_cli.md#on-a-linked-project) (logged in, and the checkout's git remote is an app on the platform), as do the local MCP server's `deployments_create`, `deployments_rollback` and `releases_create`: they run on the platform and a held one prints `waiting for approval: <id>`; `pull-requests merge` always goes through the platform. An unlinked project runs them locally, with no approval. No action of the policy holds a tear-down: `action-platform deployments destroy` on a linked project (`POST …/scopes/{name}/destroy`) and **Delete stacks** answer to permissions and freezes, never wait for an approval.
 
 ## Policies
 
@@ -120,7 +120,7 @@ flowchart LR
 
 ## A repository settings change that waits
 
-- `PUT access/repo-settings` (`set_repo_settings`) turns `delete_branch_on_merge` and `allow_auto_merge` on or off across the organization's repositories. It is a dry run until `apply` is true; the dry run lists each repository's value now and after.
+- `PUT access/repo-settings` (`security_configure`) turns `delete_branch_on_merge` and `allow_auto_merge` on or off across the organization's repositories. It is a dry run until `apply` is true; the dry run lists each repository's value now and after.
 - When `repo_settings` is on and `apply` is true, nothing changes: the call answers `202` with `approval`. The request has no project, so the organization's owners and admins resolve as approvers. Its `snapshot` keeps the `host`, the `org`, the values set and each repository with `before` and `after`.
 - The organization's default (`PUT access/repo-settings/default`) is not held: it changes no repository, only what is written on an app's repository when the app is added or imported.
 - On the last approval an `approval_run` job writes the repositories listed; one the host refuses is reported in the outcome and the rest still change. A repository that already matches is left out, archived ones are skipped.

@@ -35,6 +35,11 @@ One line per term. [Core concepts](start_concepts.md) explains how the main ones
 | verified | the platform found that exact version at the destination |
 | readiness | whether a release can reach a scope, checked per scope after every release without building; a blocked release refuses the deploy unless forced |
 | preflight | a deploy's checks without the deploy (`dry_run`) |
+| approval | a request the policy holds until the people it resolves to decide it ([approvals](concept_approvals.md)) |
+| freeze | a window in which changes to a destination are refused ([freezes](concept_freezes.md)) |
+| agent session | one coding agent's run on one app, opened and closed through the tools, so the team sees what it did ([agent sessions](concept_agent_sessions.md)) |
+| hub | the skills, plugins and assets an organization publishes, as versioned items; the dashboard labels it Registry ([hub](concept_hub.md)) |
+| secret | a named value of an app applied to deploy scopes through the organization's secret backend; no tool returns the value ([secrets](concept_secrets.md)) |
 | job | queued work the worker runs: sync, release, readiness, deploy, destroy, import |
 | worker | the process that claims and runs jobs; deploys run on a separate deploy worker |
 | plugin · option | a Python package that adds targets, overlays, checks, tools and access providers; an option is a setting it declares, filled per organization |

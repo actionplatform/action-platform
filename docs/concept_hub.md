@@ -12,7 +12,7 @@ An item has a kind, a slug and a level of visibility. Each version is a package:
 | `plugin` | a package installed through pip |
 | `asset` | any other file set, installed into a folder you choose |
 
-An item belongs to the organization, to one project or to one app. Who may see it follows that level; an item the caller does not reach does not exist for them. A version number is semantic and must be above the newest one. A skill or plugin package is at most 1 MiB and an asset at most 5 MiB. A **yanked** version stays downloadable but is no longer installed.
+An item belongs to the organization, to one project or to one app. Who may see it follows that level; an item the caller does not reach does not exist for them. A version number is semantic and must be above the newest one. A skill or plugin package is at most 1 MiB and an asset at most 5 MiB. A **yanked** version stays downloadable but is no longer installed. Each organization has its own items and a storage quota (100 MiB by default). The official plugins from the [plugins index](use_plugins.md) are listed beside them as read-only items with the visibility `official`: they can be found, not published to or yanked.
 
 ## Quality gate
 
@@ -37,7 +37,7 @@ The permission applies at the item's level: an owner or admin for the organizati
 | Surface | How |
 |---|---|
 | CLI | [`action-platform hub`](use_cli.md): `lint`, `publish`, `search`, `info`, `install`, `export`, `yank` |
-| MCP | `hub_search`, `hub_publish`, `hub_install`; see [MCP](use_mcp.md) |
+| MCP | `hub_lint`, `hub_search`, `hub_info`, `hub_publish`, `hub_install`, `hub_export`, `hub_yank`; see [MCP](use_mcp.md) |
 | Web | the Registry page: [The web app](use_web.md) |
 | API | `hub/items`: [API](use_api.md) |
 

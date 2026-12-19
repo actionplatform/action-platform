@@ -81,9 +81,9 @@ action-platform init --list --source https://github.com/acme/templates.git@main
 action-platform init web python orders-service --name billing --source https://github.com/acme/templates.git@main
 ```
 
-`cloud set` and `service add` take the same `--source`.
+`cloud set` and `services add` take the same `--source`.
 
-**MCP.** On a local repository, `list_matrix(source="url[@ref]")`, then the same `source` on `init_project`, `cloud_set` and `service_add`. On a hosted platform, `list_matrix` already merges the organization's repositories; pass the source's `name` to `init_app`, `set_cloud` and `add_service`.
+**MCP.** On a local repository, `templates_list(source="url[@ref]")`, then the same `source` on `projects_init`, `apps_cloud` and `services_add`. On a hosted platform, `templates_list` already merges the organization's repositories; pass the source's `name` to `apps_init`, `apps_cloud` and `services_add`.
 
 ## Update a template
 
@@ -91,4 +91,4 @@ The platform fetches the repository with the organization's current credentials 
 
 ## Related
 
-[Templates](concept_templates.md) · [Project scaffolding](usecase_scaffolding.md) · [CLI › Scaffold](use_cli.md#scaffold)
+[Templates](concept_templates.md) · [Project scaffolding](usecase_scaffolding.md) · [CLI › Project](use_cli.md#project)

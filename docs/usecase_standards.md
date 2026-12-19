@@ -25,10 +25,10 @@ Every app follows one git-flow, enforced in layers:
 
 ## Workflow
 
-1. `action-platform branch feature 42 login` starts `feature/42-login` from the right base and installs the hooks.
+1. `action-platform branches start feature 42 login` starts `feature/42-login` from the right base and installs the hooks.
 2. Commits follow Conventional Commits; the hooks refuse the rest.
 3. `action-platform gitflow audit` audits the branch before the pull request.
-4. `action-platform pr` opens the pull request to the target the rules allow, with a body built from the commits.
+4. `action-platform pull-requests open` opens the pull request to the target the rules allow, with a body built from the commits.
 5. The release changelog is generated from those same commit messages.
 
 ## Benefits
