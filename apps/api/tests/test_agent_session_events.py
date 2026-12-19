@@ -140,6 +140,20 @@ class SessionEventsTest(CloneFreeCase):
         self.assertEqual(event["url"], "https://github.com/acme/demo/pull/9")
         self.assertEqual(event["title"], "opened pull request #9 feat: login")
 
+    def test_a_pull_request_without_a_session_joins_the_open_one(self):
+        with mock.patch(
+            "app.services.activity.flow.FlowService.open_pr",
+            return_value={"number": 10, "url": "https://github.com/acme/demo/pull/10"},
+        ):
+            res = self.client.post(
+                f"{APP}/pull-request", json={"title": "feat: logout"}, headers=self.h()
+            )
+
+        self.assertEqual(res.status_code, 201, res.text)
+        (event,) = self.timeline()
+        self.assertEqual(event["kind"], "pull_request_opened")
+        self.assertEqual(event["title"], "opened pull request #10 feat: logout")
+
     def test_an_unknown_or_closed_session_refuses_the_call_before_it_runs(self):
         unknown = self.issue(session_id="nope")
         self.client.post(

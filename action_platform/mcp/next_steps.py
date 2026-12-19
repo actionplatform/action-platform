@@ -23,6 +23,9 @@ EXTRA: dict[str, tuple[tuple[str, str], ...]] = {
         ("releases_create", "cut the release when the merge reached main or master"),
         ("branches_sync", "bring develop up to date with what was merged"),
     ),
+    "agent_sessions_create": (
+        ("branches_start", "start the branch; the platform adds it to the session"),
+    ),
     "branches_prune": (("branches_list", "read the branches that are left"),),
     "branches_push": (
         ("pull_requests_open", "open the pull request for the pushed branch"),

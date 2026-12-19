@@ -89,6 +89,27 @@ class NextStepsTest(unittest.TestCase):
         self.assertEqual(steps[0]["tool"], "pull_requests_propose")
         self.assertIn("ship a change", steps[0]["reason"])
 
+    def test_opening_a_session_leads_to_the_branch(self):
+        available = self.available(self.servers["remote"])
+
+        steps = next_steps.steps_for(
+            "agent_sessions_create", available["agent_sessions_create"], {}, available
+        )
+
+        self.assertEqual(steps[0]["tool"], "branches_start")
+
+    def test_the_instructions_say_how_a_session_is_recorded(self):
+        text = self.servers["remote"].instructions
+
+        for needle in ("hooks", "agent_sessions_create", "agent_sessions_close"):
+            self.assertIn(needle, text)
+
+    def test_the_session_tools_say_when_to_call_them(self):
+        available = self.available(self.servers["remote"])
+
+        self.assertIn("no hook", available["agent_sessions_create"].description)
+        self.assertIn("hook", available["agent_sessions_close"].description)
+
     def test_every_extra_step_names_a_tool_a_server_serves(self):
         served = {n for mcp in self.servers.values() for n in self.available(mcp)}
 
