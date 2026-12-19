@@ -494,3 +494,79 @@ class SyncWithoutHostAccessTest(ApiCase):
 
 def shown(remote: Path, path: str) -> str:
     return git(remote, "show", f"main:{path}")
+
+
+class InstallFailureTest(LegacyImportCase):
+    def install(self):
+        return self.client.post(
+            "/api/apps",
+            json={
+                "url": self.bare.as_uri(),
+                "install": {"type": "web", "language": "python", "ci": "none"},
+            },
+        )
+
+    def clone_failing_after(self, error: BaseException):
+        from action_platform.core.flow.local.repository import Repository
+
+        original = Repository.clone.__func__
+        calls: list[str] = []
+
+        def clone(cls, url, path, *args, **kwargs):
+            calls.append(url)
+
+            if len(calls) > 1:
+                raise error
+
+            return original(cls, url, path, *args, **kwargs)
+
+        return classmethod(clone)
+
+    def test_an_unexpected_install_error_is_typed_and_leaves_nothing(self):
+        from unittest.mock import patch
+
+        from app.services.projects.apps import inventory
+
+        with patch.object(inventory, "install", side_effect=RuntimeError("boom")):
+            res = self.install()
+
+        self.assertEqual(res.status_code, 502, res.text)
+        detail = res.json()["detail"]
+        self.assertEqual(detail["code"], "install_failed")
+        self.assertIn("installing the platform", detail["detail"])
+        self.assertIn("boom", detail["detail"])
+        self.assertIn("no app was registered", detail["detail"])
+        self.assertEqual(self.client.get("/api/apps").json(), [])
+
+    def test_a_clone_for_the_install_that_times_out_leaves_nothing(self):
+        import subprocess
+        from unittest.mock import patch
+
+        from action_platform.core.flow.local.repository import Repository
+
+        timeout = subprocess.TimeoutExpired(["git", "clone"], 300)
+
+        with patch.object(Repository, "clone", self.clone_failing_after(timeout)):
+            res = self.install()
+
+        self.assertEqual(res.status_code, 504, res.text)
+        detail = res.json()["detail"]
+        self.assertEqual(detail["code"], "clone_timeout")
+        self.assertIn("no app was registered", detail["detail"])
+        self.assertEqual(self.client.get("/api/apps").json(), [])
+
+    def test_a_clone_for_the_install_that_breaks_leaves_nothing(self):
+        from unittest.mock import patch
+
+        from action_platform.core.flow.local.repository import Repository
+
+        broken = OSError("no space left on device")
+
+        with patch.object(Repository, "clone", self.clone_failing_after(broken)):
+            res = self.install()
+
+        self.assertEqual(res.status_code, 502, res.text)
+        detail = res.json()["detail"]
+        self.assertEqual(detail["code"], "clone_failed")
+        self.assertIn("no app was registered", detail["detail"])
+        self.assertEqual(self.client.get("/api/apps").json(), [])

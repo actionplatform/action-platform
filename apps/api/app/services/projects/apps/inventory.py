@@ -12,14 +12,15 @@ from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.hosted.remote import remote_refs
 from action_platform.core.scaffold.installer import InstallError, install
 from action_platform.core.targets import parse_targets, version_from_ref
-from app.core.errors import Invalid, NeedsInstall
+from action_platform.runtime.observability import report
+from app.core.errors import InstallFailed, Invalid, NeedsInstall, ServiceError
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.registry import Entry, MissingManifest
 from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import InstallSpec, SourceCredentials
 from app.services.projects.apps.base import AppsBase
 from app.services.workspace import git_auth as auth
-from app.services.workspace.checkout import Workspaces
+from app.services.workspace.checkout import INSTALL_CLONE_TIMEOUT, Workspaces
 from app.services.workspace.host import host_reader
 from app.services.workspace.remote_snapshot import RemoteSnapshot, branch_row
 from app.services.workspace.snapshot import SnapshotService
@@ -111,29 +112,57 @@ class AppInventory(AppsBase):
         return result
 
     def _install(self, entry: Entry, spec: InstallSpec, new: bool) -> dict:
-        """The platform installed on a checkout of a repository that has none, kept as the app's pending edits; a refused install unregisters an app it just added."""
-        with Workspaces(self.registry).scratch(entry.id, ensure=False) as (_, root):
+        """The platform installed on a checkout of a repository that has none, kept as the app's pending edits; any failure unregisters an app it just added and answers a typed error naming the step and what was left behind."""
+        left = (
+            "no app was registered and the temporary clone was deleted"
+            if new
+            else f"{entry.name} stays registered as it was and the temporary clone was deleted"
+        )
+
+        try:
+            return self._apply_install(entry, spec)
+        except InstallError as e:
+            self._forget(entry, new)
+
+            raise Invalid(
+                f"installing the platform on {entry.name} was refused: {e}; {left}"
+            ) from e
+        except ServiceError as e:
+            self._forget(entry, new)
+            e.args = (f"{e}; {left}",)
+
+            raise
+        except Exception as e:
+            self._forget(entry, new)
+            report(e)
+
+            raise InstallFailed(
+                f"installing the platform on {entry.name} failed: {type(e).__name__}: {e}; {left}"
+            ) from e
+
+    def _apply_install(self, entry: Entry, spec: InstallSpec) -> dict:
+        with Workspaces(self.registry).scratch(
+            entry.id, ensure=False, timeout=INSTALL_CLONE_TIMEOUT
+        ) as (_, root):
             if (root / CONFIG_FILE).exists():
                 return {}
 
-            try:
-                plan = install(
-                    root,
-                    type_=spec.type,
-                    language=spec.language,
-                    ci=spec.ci,
-                    name=entry.name,
-                )
-            except InstallError as e:
-                if new:
-                    self.registry.remove(entry.id)
-
-                raise Invalid(str(e)) from e
+            plan = install(
+                root,
+                type_=spec.type,
+                language=spec.language,
+                ci=spec.ci,
+                name=entry.name,
+            )
 
             if self.registry.drafts is not None:
                 self.registry.drafts.capture(entry.id, root)
 
             return {"installed": plan.created, "report": plan.report()}
+
+    def _forget(self, entry: Entry, new: bool) -> None:
+        if new:
+            self.registry.remove(entry.id)
 
     def sync(
         self,

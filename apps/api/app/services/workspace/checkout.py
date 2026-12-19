@@ -119,7 +119,11 @@ class Workspaces:
 
     @contextmanager
     def scratch(
-        self, id: str, ensure: bool = True, drafts: bool = True
+        self,
+        id: str,
+        ensure: bool = True,
+        drafts: bool = True,
+        timeout: float | None = None,
     ) -> Iterator[tuple[Entry, Path]]:
         """The app's repository on the branch it is on, with its pending edits written on top unless `drafts` is False, in a temporary folder deleted when the block ends; `ensure` puts back the platform files a branch lacks."""
         entry = self.registry.get(id)
@@ -129,7 +133,9 @@ class Workspaces:
 
         with (
             for_entry(entry.id),
-            _cloned(entry.url, upstream=f"clone of {entry.name} failed") as repo,
+            _cloned(
+                entry.url, upstream=f"clone of {entry.name} failed", timeout=timeout
+            ) as repo,
         ):
             self._on_branch(repo, entry)
             check_workspace(repo.path)
@@ -209,6 +215,7 @@ class Workspaces:
 
 
 ADOPT_CLONE_TIMEOUT = 120.0
+INSTALL_CLONE_TIMEOUT = 600.0
 
 
 @contextmanager
@@ -241,18 +248,31 @@ def _probed(url: str) -> Iterator[Repository]:
 
 
 @contextmanager
-def _cloned(url: str, upstream: str | None = None) -> Iterator[Repository]:
-    """`url` cloned without its blobs into a temporary folder, deleted when the block ends; a refused clone says what to fix, as `Upstream` when `upstream` prefixes it."""
+def _cloned(
+    url: str, upstream: str | None = None, timeout: float | None = None
+) -> Iterator[Repository]:
+    """`url` cloned without its blobs into a temporary folder, deleted when the block ends; a refused clone says what to fix, as `Upstream` when `upstream` prefixes it; one that runs past `timeout` or fails unexpectedly is reported and refused with a code."""
     folder = Path(tempfile.mkdtemp(prefix="ap-workspace-"))
+    runner = partial(subprocess_git, timeout=timeout)
 
     try:
         try:
-            repo = Repository.clone(url, folder / "repo", blobless=True)
+            repo = Repository.clone(url, folder / "repo", blobless=True, runner=runner)
         except subprocess.CalledProcessError as e:
             if upstream:
                 raise Upstream(f"{upstream}: {(e.stderr or '').strip() or url}") from e
 
             raise ActionPlatformError(clone_problem(url, e.stderr or "")) from e
+        except subprocess.TimeoutExpired as e:
+            report(e)
+
+            raise CloneTimeout(
+                f"cloning {url} took longer than {int(e.timeout)}s"
+            ) from e
+        except OSError as e:
+            report(e)
+
+            raise CloneFailed(f"cloning {url} failed: {e}") from e
 
         yield repo
     finally:
