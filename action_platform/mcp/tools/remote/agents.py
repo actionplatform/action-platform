@@ -25,6 +25,16 @@ def target(remote: Remote, app: str) -> tuple[str, str, str | None]:
     return row.id, ref.id, org_of(row)
 
 
+def session_target(
+    remote: Remote, app: str
+) -> tuple[str | None, str | None, str | None]:
+    """Like `target`, but (None, None, None) once the app was removed: the session is then reached through the organization."""
+    try:
+        return target(remote, app)
+    except ActionPlatformError:
+        return None, None, None
+
+
 def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, operation("agent_sessions", "list"), annotations=READ_ONLY)
     def agent_sessions_list(
@@ -48,7 +58,7 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, operation("agent_sessions", "get"), annotations=READ_ONLY)
     def agent_sessions_get(id: SessionId, app: AppId) -> schemas.AgentSession:
         """One agent session, with its summary once closed."""
-        project_id, app_id, org = target(remote, app)
+        project_id, app_id, org = session_target(remote, app)
 
         return remote.agent_session(project_id, app_id, id, org)
 
@@ -133,7 +143,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
     ) -> schemas.AgentSession:
         """Close the session when the work ends; a hook closes the ones it opened, so call this for the sessions you opened with agent_sessions_create. Needs app.flow; only the person who opened it, or a maintainer, closes it."""
-        project_id, app_id, org = target(remote, app)
+        project_id, app_id, org = session_target(remote, app)
         body = {"status": status, **({"summary": summary} if summary else {})}
 
         return remote.close_agent_session(project_id, app_id, id, body, org)
@@ -141,7 +151,7 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, operation("agent_sessions", "events"), annotations=READ_ONLY)
     def agent_sessions_events(id: SessionId, app: AppId) -> schemas.AgentSessionEvents:
         """A session's timeline, oldest first: the branches, commits, pushes, pull requests and issues made with its `session_id`, and the CI runs, test results and notes recorded on it."""
-        project_id, app_id, org = target(remote, app)
+        project_id, app_id, org = session_target(remote, app)
 
         return remote.agent_session_events(project_id, app_id, id, org)
 
@@ -195,7 +205,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
     ) -> schemas.AgentSessionEvent:
         """Record a CI run, a test result, a note, a milestone, a review, a decision or a blocker on an open session. Needs app.flow; only the person who opened it, or a maintainer, records on it."""
-        project_id, app_id, org = target(remote, app)
+        project_id, app_id, org = session_target(remote, app)
         body = {
             k: v
             for k, v in (

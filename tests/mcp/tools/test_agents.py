@@ -191,3 +191,33 @@ class AgentSessionsToolsTest(unittest.TestCase):
                 ("record", "p1", "a1", "s1", {"kind": "note", "title": "Kept v1"}),
             ],
         )
+
+    def test_a_session_of_a_removed_app_is_reached_through_the_organization(self):
+        from action_platform.core.exception import ActionPlatformError
+
+        def gone(remote, app):
+            raise ActionPlatformError(f"no app {app!r}: apps_list shows them")
+
+        with unittest.mock.patch.object(agents, "app_in_project", gone):
+            self.call(
+                "agent_sessions_record", id="s1", app="r1", kind="note", title="Late"
+            )
+            self.call("agent_sessions_close", id="s1", app="r1", status="done")
+
+        self.assertEqual(
+            self.remote.calls,
+            [
+                ("record", None, None, "s1", {"kind": "note", "title": "Late"}),
+                ("close", None, None, "s1", {"status": "done"}),
+            ],
+        )
+
+
+class SessionPathTest(unittest.TestCase):
+    def test_a_session_without_its_app_is_addressed_by_the_organization(self):
+        from action_platform.remote.resources.agents import _one
+
+        self.assertEqual(_one(None, None, "s1"), "agent-sessions/s1")
+        self.assertEqual(
+            _one("p1", "a1", "s1"), "projects/p1/apps/a1/agent-sessions/s1"
+        )

@@ -1,4 +1,4 @@
-"""Agent sessions that belong to the organization alone: a coding agent run outside any app of the platform.
+"""Agent sessions that belong to the organization alone: a coding agent run outside any app of the platform, or on an app removed since (`app_removed`).
 
 Every member opens, reads and closes their own with a write token; owners and admins read and close everyone's. Nothing here reaches another organization."""
 
@@ -17,7 +17,7 @@ from app.modules.agents.schemas import (
     SessionRequest,
     SessionView,
 )
-from app.modules.agents.services import SessionsService, Target
+from app.modules.agents.services import AgentSession, SessionsService, Target
 from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 
@@ -64,6 +64,10 @@ def _changeable(caller: Caller, actor_id: str | None, organization_id: str) -> N
         )
 
 
+def _view(row: AgentSession) -> SessionView:
+    return SessionView(**SessionsService.view(row), app_removed=row.app_id is not None)
+
+
 @router.get(BASE)
 def list_organization_agent_sessions(
     org: OrgDep,
@@ -79,7 +83,7 @@ def list_organization_agent_sessions(
     found = service.of_organization(org.id, status, _viewer(caller, org), q, page, per)
 
     return SessionPage(
-        items=[SessionView(**SessionsService.view(r)) for r in found.items],
+        items=[_view(r) for r in found.items],
         total=found.total,
         page=found.page,
         per=found.per,
@@ -107,7 +111,7 @@ def create_organization_agent_session(
         Target(org.id), body.model_dump(), caller.user.id, label(caller.user)
     )
 
-    return SessionView(**SessionsService.view(row))
+    return _view(row)
 
 
 @router.get(BASE + "/{session_id}")
@@ -120,7 +124,7 @@ def get_organization_agent_session(
     _member(caller, org)
     row = service.get_of_organization(org.id, session_id, _viewer(caller, org))
 
-    return SessionView(**SessionsService.view(row))
+    return _view(row)
 
 
 @router.post(BASE + "/{session_id}/close")
@@ -137,7 +141,7 @@ def close_organization_agent_session(
     _changeable(caller, row.actor_id, row.organization_id)
     row = service.close(row, body.status, body.summary, body.closed_at)
 
-    return SessionView(**SessionsService.view(row))
+    return _view(row)
 
 
 @router.get(BASE + "/{session_id}/events")

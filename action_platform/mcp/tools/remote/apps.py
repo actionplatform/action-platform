@@ -97,7 +97,9 @@ def register(mcp: Any, remote: Remote) -> None:
 
         The dry run (default) lists what goes with the app: its scopes,
         deployments, readiness checks, vulnerability scans, jobs and logs, CI
-        link, code host, protection and adoption state. `warnings` says when the
+        link, code host, protection and adoption state. `open_sessions` counts
+        the app's open agent sessions: they stay readable, recordable and
+        closable after the removal, marked `app_removed`. `warnings` says when the
         repository has no platform.toml: the app can't be registered again
         without installing the platform on the repository. To keep all of it
         while reorganizing, use apps_move instead.

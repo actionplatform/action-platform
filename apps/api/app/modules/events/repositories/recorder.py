@@ -70,6 +70,9 @@ def _values(
     organization_id = getattr(row, "organization_id", None)
     project_id = getattr(row, "project_id", None)
 
+    if app_id not in places:
+        app_id = None
+
     if organization_id is None and app_id in places:
         organization_id, project_id = places[app_id]
 
@@ -112,12 +115,7 @@ def record(session: Session, _context: Any) -> None:
 
     places = _places(
         session,
-        {
-            row.app_id
-            for row, _, _ in changes
-            if getattr(row, "organization_id", None) is None
-            and getattr(row, "app_id", None)
-        },
+        {row.app_id for row, _, _ in changes if getattr(row, "app_id", None)},
     )
     values = [v for c in changes if (v := _values(*c, places)) is not None]
 
