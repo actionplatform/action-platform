@@ -5,7 +5,15 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    TypeAdapter,
+    ValidationError,
+)
 
 
 def _utc(value: datetime) -> datetime:
@@ -14,6 +22,25 @@ def _utc(value: datetime) -> datetime:
 
 
 UtcDateTime = Annotated[datetime, AfterValidator(_utc)]
+
+_moment: TypeAdapter[datetime] = TypeAdapter(datetime)
+
+
+def _moment_or_none(value: object) -> datetime | None:
+    """A value that is not a timestamp, as legacy rows may hold, reads as none."""
+    if value is None or isinstance(value, datetime):
+        return value
+
+    if not isinstance(value, str) or not value:
+        return None
+
+    try:
+        return _moment.validate_python(value)
+    except ValidationError:
+        return None
+
+
+MaybeUtcDateTime = Annotated[UtcDateTime | None, BeforeValidator(_moment_or_none)]
 
 
 class Open(BaseModel):

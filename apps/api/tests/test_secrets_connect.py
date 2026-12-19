@@ -95,3 +95,14 @@ class ConnectTest(SecretsCase):
         self.assertEqual(res.json()["name"], ConnectableBackend.name)
         self.assertEqual(res.json()["account"], "123456789012")
         self.assertTrue(res.json()["is_default"])
+
+    def test_a_tested_connection_lists_checked_at_with_its_offset(self):
+        row = self.connect()
+        tested = self.client.post(f"{CONNECTIONS}/{row['id']}/test", headers=self.h())
+
+        self.assertEqual(tested.status_code, 200, tested.text)
+
+        listed = self.client.get(CONNECTIONS, headers=self.h()).json()
+        checked = listed["items"][0]["checked_at"]
+
+        self.assertTrue(checked.endswith(("Z", "+00:00")), checked)
