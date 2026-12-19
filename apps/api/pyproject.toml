@@ -21,7 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 plugins = [
-  "apx-aws>=1.4.0",
+  "apx-aws>=1.5.1",
   "apx-dokploy>=0.11.0",
   "apx-jenkins>=0.2.3",
   "apx-sentry>=0.2.0",

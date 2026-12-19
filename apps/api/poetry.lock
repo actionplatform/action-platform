@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.105.0"
+version = "0.106.0"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -310,15 +310,15 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apx-aws"
-version = "1.4.0"
+version = "1.5.1"
 description = "AWS for Action Platform: the aws/lambda and aws/amplify deploy targets and the aws-ssm secrets backend."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"plugins\""
 files = [
-    {file = "apx_aws-1.4.0-py3-none-any.whl", hash = "sha256:6d94cfcd933d960a4e7bcb38a9679a2520f28362a41bdc956eb48b10f0eeebde"},
-    {file = "apx_aws-1.4.0.tar.gz", hash = "sha256:39a11855b54ef7809b8b327e0b1e6c9e167557c62b19f19d10629def0e951f3c"},
+    {file = "apx_aws-1.5.1-py3-none-any.whl", hash = "sha256:0eaa906c73c257244daadd72e836c8052f5be9db95a4b6f191402fb15474aa19"},
+    {file = "apx_aws-1.5.1.tar.gz", hash = "sha256:6876a8d11c00a70984f5ed4a63caa875d37d9d1907af1b5914019f187fc697f0"},
 ]
 
 [package.dependencies]
@@ -4964,4 +4964,4 @@ plugins = ["apx-aws", "apx-dokploy", "apx-jenkins", "apx-sentry"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "4361139b822690c0ac3786b64bf50463219a460fc6eba341e4d7269142281890"
+content-hash = "71a7b995c931c36589d8e482123a70fef4ee1cedc86a9ba833f2c23c1b689e31"
