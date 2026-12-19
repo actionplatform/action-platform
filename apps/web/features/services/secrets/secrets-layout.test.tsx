@@ -82,4 +82,13 @@ describe("SecretsLayout", () => {
 
     expect(screen.queryByRole("tab", { name: "Access log" })).toBeNull();
   });
+
+  it("has a Settings tab with no primary action", () => {
+    path.value = `${ROOT}/settings`;
+    show();
+
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("href", `${ROOT}/settings`);
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("link", { name: /New / })).toBeNull();
+  });
 });
