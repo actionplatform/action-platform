@@ -977,6 +977,49 @@ class ShippingDeployTest(GateCase):
             [("failure", "platform", job.id)],
         )
 
+    def test_a_failed_deploy_never_keeps_the_workload_token(self):
+        from app.core.db.models import Deployment
+        from app.modules.services import DeployGrant
+        from app.services.deployments import DeploymentsService
+        from app.services.jobs import JobQueue
+        from app.services.jobs.handlers import JobHandlers
+        from app.services.jobs.worker import Worker
+
+        token = "apsr_leakedvalue0123456789"
+        grant = DeployGrant(
+            kind="secrets",
+            organization_id="o",
+            app_id="a",
+            scope="dev",
+            reference="r",
+            environment={"AP_RUNTIME_TOKEN": token},
+        )
+        res = self.client.post(
+            f"/api/v1/apps/{self.registry_id}/deploy",
+            json={"stage": "dev", "version": "1.2.3", "dry_run": False},
+            headers=self.h(),
+        )
+
+        def deploy(service, id, request, workload_env=None):
+            raise RuntimeError(f"sam refused AP_RUNTIME_TOKEN={token}")
+
+        with (
+            mock.patch.object(DeploymentsService, "deploy", deploy),
+            mock.patch.object(JobHandlers, "_deploy_grants", lambda *a: [grant]),
+            mock.patch.object(JobHandlers, "_close_grants", lambda *a: None),
+        ):
+            Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
+
+        job = JobQueue(self.app.state.db).get(res.json()["job"])
+
+        with self.app.state.db.session() as s:
+            errors = [d.error or "" for d in s.query(Deployment).all()]
+
+        self.assertTrue(errors)
+        self.assertNotIn(token, " ".join(errors))
+        self.assertIn("AP_RUNTIME_TOKEN=****", errors[0])
+        self.assertNotIn(token, job.error or "")
+
     def test_a_deploy_without_a_version_records_the_release_at_head(self):
         from app.services.deployments import DeploymentsService
         from app.services.jobs.worker import Worker

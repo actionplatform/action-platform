@@ -20,6 +20,7 @@ SETTLE_MAX_PAUSE = 60
 
 class PipelinePublishedTarget(DeployTarget):
     name: str
+    no_workload = True
 
     def registry_for(self, criticality: str) -> str:
         """Where a scope of `criticality` publishes: the registry itself, or its test counterpart for a `test` scope, when the kind has one."""

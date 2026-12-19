@@ -420,6 +420,15 @@ class Receiving(Recording):
         self.seen.append(("environment", ctx.next_version, ",".join(sorted(variables))))
 
 
+class NoWorkload(Recording):
+    no_workload = True
+
+
+class Leaking(Recording):
+    def environment(self, ctx: Context, variables: dict[str, str]) -> None:
+        raise RuntimeError(f"refused {variables['AP_RUNTIME_TOKEN']}")
+
+
 class WorkloadEnvTest(TempCase):
     def setUp(self):
         super().setUp()
@@ -448,15 +457,53 @@ class WorkloadEnvTest(TempCase):
         )
         self.assertEqual(target.seen[1][2], "AP_API_URL,AP_RUNTIME_TOKEN")
 
-    def test_a_target_without_the_method_still_deploys(self):
+    def test_a_target_without_the_hook_is_refused_before_it_is_touched(self):
         target = Recording()
+
+        with self.assertRaises(DeployError) as caught:
+            self.deployer(target).deploy(
+                version="1.2.3", stage="prod", workload_env={"AP_API_URL": "x"}
+            )
+
+        self.assertIn(
+            "fake cannot receive the workload environment", str(caught.exception)
+        )
+        self.assertIn("no_workload", str(caught.exception))
+        self.assertEqual(target.seen, [])
+
+    def test_a_target_without_the_hook_deploys_when_nothing_is_handed(self):
+        target = Recording()
+
+        results = self.deployer(target).deploy(version="1.2.3", stage="prod")
+
+        self.assertTrue(results[0].ok)
+
+    def test_a_target_with_no_workload_deploys_without_the_hook(self):
+        target = NoWorkload()
 
         results = self.deployer(target).deploy(
             version="1.2.3", stage="prod", workload_env={"AP_API_URL": "x"}
         )
 
         self.assertTrue(results[0].ok)
-        self.assertIsNone(target.environment(None, {"A": "b"}))
+        self.assertEqual([s[0] for s in target.seen], ["preflight", "deploy"])
+
+    def test_a_failing_hook_fails_the_deploy_without_the_values(self):
+        target = Leaking()
+
+        with self.assertRaises(DeployError) as caught:
+            self.deployer(target).deploy(
+                version="1.2.3",
+                stage="prod",
+                workload_env={"AP_RUNTIME_TOKEN": "apsr_secretvalue"},
+            )
+
+        self.assertIn(
+            "fake could not set the workload environment", str(caught.exception)
+        )
+        self.assertNotIn("apsr_secretvalue", str(caught.exception))
+        self.assertIsNone(caught.exception.__cause__)
+        self.assertNotIn("deploy", [s[0] for s in target.seen])
 
     def test_a_dry_run_or_no_env_hands_nothing(self):
         target = Receiving()

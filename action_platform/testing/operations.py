@@ -115,9 +115,13 @@ class MockTarget(DeployTarget):
         self.ops = ops
         self.options = options
         self.deployed: list[str] = []
+        self.environments: list[dict[str, str]] = []
 
     def preflight(self, ctx: Context) -> None:
         return None
+
+    def environment(self, ctx: Context, variables: dict[str, str]) -> None:
+        self.environments.append(dict(variables))
 
     def deploy(self, ctx: Context) -> DeployResult:
         self.deployed.append(ctx.next_version)

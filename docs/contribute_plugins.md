@@ -95,6 +95,18 @@ class AwsLambdaPlugin(Plugin):
 
 A disabled plugin's providers disappear from every lookup.
 
+### Workload environment
+
+Every `DeployTarget` implements `environment(ctx, variables)` or declares `no_workload = True`; there is no third choice. On each deploy the platform runs for an app with [platform secrets](concept_secrets.md#token-injected-on-deploy), it hands the target `AP_RUNTIME_TOKEN` and `AP_API_URL` through `environment`, after `preflight` and before `deploy`, and the target sets them in the deployed workload's environment with the mechanism it already uses for environment: the application's environment for Dokploy, the function's environment for Lambda, the service's for Cloud Run. The values reach the workload on every deploy, not only the first.
+
+- A target that ships something that runs (a function, a container, a site with a server) implements `environment`. A variable it cannot set raises `DeployError`; the deploy then fails before `deploy` runs, never reporting success without the token.
+- A target that ships nothing that runs (a package registry, a static artifact) declares `no_workload = True` on the class. The registries the core knows (`pypi`, `npm`, `docker`, `go`, `packagist`) do.
+- A target with neither fails the deploy before any target is touched, with `<target> cannot receive the workload environment`: the base `environment` refuses rather than ignore the variables.
+- A target run by a CI job (`run_by` other than `platform`) hands the variables to the provider of its kind; a kind with no provider installed fails the deploy.
+- Never log, print, emit or put a value in an exception or a `DeployResult`: name the variables, never their values. The platform masks the values in a failure's message, but a value written elsewhere (a log line, a file, a parameter shown in the deploy's output) stays there.
+
+`action_platform.core.release.workload.conforms(Target)` answers whether a class honours the contract; a plugin's tests assert it for each target it ships, and the core's tests assert it for every target installed next to it.
+
 ## Access
 
 A plugin that owns a service can also own who has access to it. It returns an `AccessProvider` from `Plugin.access(options)`, and the platform's [service access](concept_service_access.md) — `access_audit`, `access_sync`, `access_grant`, `access_revoke`, `access_offboard`, `access_who` — runs over every installed plugin that does. GitHub is the platform's own service (`action_platform/providers/access/github/`, on the organization's GitHub connection): the slug `github` is reserved, and a provider a plugin returns under the name `github` is never used.

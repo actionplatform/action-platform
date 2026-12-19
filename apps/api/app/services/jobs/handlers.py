@@ -10,7 +10,7 @@ from typing import Any
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core import rest
 from action_platform.core.context import DeployResult
-from action_platform.core.exception import ActionPlatformError, NotRunHere
+from action_platform.core.exception import ActionPlatformError, DeployError, NotRunHere
 from action_platform.core.flow.gitflow import STABLE as STABLE_BRANCHES
 from action_platform.core.release.tags import join_tag
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
@@ -1044,11 +1044,16 @@ class JobHandlers:
                 results = service.deploy(ctx.registry_id, request, workload_env)
         except Exception as e:
             self._close_grants(grants, False)
+            leaked = any(v and v in str(e) for v in workload_env.values())
+            reason = redact(str(e), workload_env.values()) if leaked else str(e)
 
             if isinstance(e, NotRunHere):
                 self._discard_deploy_start(ctx, payload)
             elif not request.dry_run and not isinstance(e, dispatch.Suspended):
-                self._record_deploy_failure(ctx, payload, recorded, started, str(e))
+                self._record_deploy_failure(ctx, payload, recorded, started, reason)
+
+            if leaked:
+                raise DeployError(reason) from None
 
             raise
 
