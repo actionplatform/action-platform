@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.core.db import DbSession
@@ -9,6 +10,7 @@ from app.core.shared.clock import now
 from app.modules.agents.models import AgentSession, AgentSessionEvent
 from app.modules.agents.repositories import EventStore, SessionStore, SettingStore
 from app.modules.agents.services.visibility import PROJECT, Lens
+from app.schemas.common import Page
 
 OPEN = ("running", "waiting")
 CLOSED = ("done", "cancelled", "failed")
@@ -24,6 +26,8 @@ FLOW = (
     "issue_created",
 )
 KINDS = (*FLOW, *RECORDED)
+IDLE = timedelta(hours=12)
+EXPIRED = "closed automatically: no activity for 12h"
 
 
 @dataclass(frozen=True)
@@ -31,8 +35,8 @@ class Target:
     """The app a session runs on, with the project and organization it belongs to."""
 
     organization_id: str
-    project_id: str
-    app_id: str
+    project_id: str | None = None
+    app_id: str | None = None
 
 
 class SessionsService:
@@ -46,6 +50,20 @@ class SessionsService:
 
         return Lens(row.visibility if row else PROJECT, viewer_id, maintainer)
 
+    def expire(
+        self, organization_id: str | None = None, app_id: str | None = None
+    ) -> int:
+        """Close as `cancelled` every open session with no change nor event for 12 hours, in one organization or app when given."""
+        moment = now()
+        rows = self.store.stale(OPEN, moment - IDLE, organization_id, app_id)
+
+        for row in rows:
+            self.store.update(
+                row, {"status": "cancelled", "summary": EXPIRED, "closed_at": moment}
+            )
+
+        return len(rows)
+
     def find(
         self,
         app_id: str,
@@ -55,6 +73,8 @@ class SessionsService:
         lens: Lens | None = None,
     ) -> list[AgentSession]:
         """The app's sessions the viewer sees, newest first: `status` is one status, `open` or `closed`."""
+        self.expire(app_id=app_id)
+
         if lens is not None:
             if lens.sees_none:
                 return []
@@ -71,9 +91,43 @@ class SessionsService:
             app_id, _statuses(status), actor_id, max(1, min(int(limit), MAX_LIMIT))
         )
 
+    def of_organization(
+        self,
+        organization_id: str,
+        status: str | None = None,
+        actor_id: str | None = None,
+        search: str | None = None,
+        page: int = 1,
+        per: int = 20,
+    ) -> Page[AgentSession]:
+        """The organization's sessions that belong to no app, newest first; `actor_id` keeps one person's."""
+        self.expire(organization_id=organization_id)
+
+        return self.store.of_organization(
+            organization_id,
+            _statuses(status),
+            actor_id,
+            (search or "").strip()[:100] or None,
+            page,
+            per,
+        )
+
+    def get_of_organization(
+        self, organization_id: str, session_id: str, viewer_id: str | None = None
+    ) -> AgentSession:
+        """A session of the organization that belongs to no app; with `viewer_id`, only one that person opened."""
+        self.expire(organization_id=organization_id)
+        row = self.store.get_of_organization(organization_id, session_id)
+
+        if row is None or (viewer_id is not None and row.actor_id != viewer_id):
+            raise NotFound("agent session not found")
+
+        return row
+
     def get(
         self, app_id: str, session_id: str, lens: Lens | None = None
     ) -> AgentSession:
+        self.expire(app_id=app_id)
         row = self.store.get(app_id, session_id)
 
         if row is None or (lens is not None and not lens.sees(row.actor_id)):
@@ -83,6 +137,7 @@ class SessionsService:
 
     def current(self, app_id: str, actor_id: str) -> str | None:
         """The id of the person's newest open session on the app, if any."""
+        self.expire(app_id=app_id)
         found = self.store.find(app_id, OPEN, actor_id, 1)
 
         return found[0].id if found else None
@@ -94,9 +149,13 @@ class SessionsService:
         actor_id: str | None,
         actor_name: str | None,
     ) -> AgentSession:
+        wanted = dict(values)
+        started = _past(wanted.pop("started_at", None))
+
         return self.store.create(
             {
-                **values,
+                **wanted,
+                "created_at": started,
                 "organization_id": target.organization_id,
                 "project_id": target.project_id,
                 "app_id": target.app_id,
@@ -112,16 +171,27 @@ class SessionsService:
         return self.store.update(row, values)
 
     def close(
-        self, row: AgentSession, status: str, summary: str | None
+        self,
+        row: AgentSession,
+        status: str,
+        summary: str | None,
+        closed_at: datetime | None = None,
     ) -> AgentSession:
+        """Close an open session; `closed_at` keeps a late close's real end, never before the start nor after now."""
         _open(row)
 
         if status not in CLOSED:
             raise Invalid(f"status must be one of {', '.join(CLOSED)}")
 
+        ended = _past(closed_at) or now()
+
         return self.store.update(
             row,
-            {"status": status, "summary": summary or None, "closed_at": now()},
+            {
+                "status": status,
+                "summary": summary or None,
+                "closed_at": max(ended, row.created_at),
+            },
         )
 
     def attachable(self, app_id: str, session_id: str) -> AgentSession:
@@ -244,6 +314,7 @@ class SessionsService:
             "model": row.model,
             "issue": row.issue,
             "branch": row.branch,
+            "repository": row.repository,
             "title": row.title,
             "status": row.status,
             "summary": row.summary,
@@ -267,6 +338,17 @@ def _statuses(status: str | None) -> tuple[str, ...]:
         raise Invalid(f"status must be open, closed or one of {', '.join(STATUSES)}")
 
     return (status,)
+
+
+def _past(moment: datetime | None) -> datetime | None:
+    """`moment` as naive UTC, never after now."""
+    if moment is None:
+        return None
+
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(timezone.utc).replace(tzinfo=None)
+
+    return min(moment, now())
 
 
 def _open(row: AgentSession) -> None:

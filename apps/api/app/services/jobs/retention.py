@@ -1,4 +1,4 @@
-"""The daily retention sweep: finished jobs and their logs, the code host's cached answers and platform events, older than their retention are deleted."""
+"""The daily retention sweep: finished jobs and their logs, the code host's cached answers and platform events, older than their retention are deleted, and agent sessions idle for 12 hours are closed."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any
 
 from app.core.db.database import Database
 from app.core.shared.clock import now
+from app.modules.agents import SessionsService
 from app.modules.events import EventsService
 from app.repositories.integrations.host_budget import forget_responses
 from app.repositories.jobs import JobRetention
@@ -35,6 +36,7 @@ class RetentionSweep:
         with self.database.session() as s:
             jobs, lines = JobRetention(s).forget_done(before)
             responses = forget_responses(s, before)
+            expired = SessionsService(s).expire()
 
         events = EventsService(self.database.session).forget_before(
             now() - timedelta(days=self.event_days)
@@ -45,4 +47,5 @@ class RetentionSweep:
             "job_log": lines,
             "host_responses": responses,
             "platform_events": events,
+            "agent_sessions_expired": expired,
         }

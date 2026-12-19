@@ -1,4 +1,4 @@
-"""Agent sessions: one coding agent's run on one app, opened and closed by the person driving it."""
+"""Agent sessions: one coding agent's run on one app, or on its organization alone, opened and closed by the person driving it."""
 
 from datetime import datetime
 
@@ -16,6 +16,7 @@ class AgentSession(Base):
     __table_args__ = (
         Index("ix_agent_session_app", "app_id", "created_at"),
         Index("ix_agent_session_organization", "organization_id"),
+        Index("ix_agent_session_organization_created", "organization_id", "created_at"),
         {"schema": SCHEMA},
     )
 
@@ -23,11 +24,11 @@ class AgentSession(Base):
     organization_id: Mapped[str] = mapped_column(
         KEY, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False
     )
-    project_id: Mapped[str] = mapped_column(
-        KEY, ForeignKey("project.id", ondelete="CASCADE"), nullable=False
+    project_id: Mapped[str | None] = mapped_column(
+        KEY, ForeignKey("project.id", ondelete="CASCADE")
     )
-    app_id: Mapped[str] = mapped_column(
-        KEY, ForeignKey("app.id", ondelete="CASCADE"), nullable=False
+    app_id: Mapped[str | None] = mapped_column(
+        KEY, ForeignKey("app.id", ondelete="CASCADE")
     )
     actor_id: Mapped[str | None] = mapped_column(KEY)
     actor_name: Mapped[str | None] = mapped_column(SHORT)
@@ -35,6 +36,7 @@ class AgentSession(Base):
     model: Mapped[str | None] = mapped_column(SHORT)
     issue: Mapped[str | None] = mapped_column(SHORT)
     branch: Mapped[str | None] = mapped_column(SHORT)
+    repository: Mapped[str | None] = mapped_column(SHORT)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     summary: Mapped[str | None] = mapped_column(Text)
