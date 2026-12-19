@@ -10,10 +10,15 @@ from app.core.errors import NotFound
 from app.shared.db import DbSession
 
 Guard = Callable[[DbSession, str], None]
+Summary = Callable[[DbSession, str], dict[str, int]]
 
 
 def _never(db: DbSession, app_id: str) -> None:
     return None
+
+
+def _nothing(db: DbSession, app_id: str) -> dict[str, int]:
+    return {}
 
 
 @dataclass(frozen=True)
@@ -40,7 +45,7 @@ class DeployHook(Protocol):
 
 @dataclass(frozen=True)
 class ServiceKind:
-    """`providers` lists who may run it, the first being the default; `guard(db, app_id)` raises when the app cannot turn it off; `on_deploy`, when set, grants every deploy of an app that enabled it what its workload needs."""
+    """`providers` lists who may run it, the first being the default; `guard(db, app_id)` raises when the app cannot turn it off; `on_deploy`, when set, grants every deploy of an app that enabled it what its workload needs; `summary(db, app_id)` counts what the app keeps in it, shown only to callers holding `view_permission`."""
 
     kind: str
     name: str
@@ -48,6 +53,8 @@ class ServiceKind:
     providers: tuple[str, ...]
     guard: Guard = _never
     on_deploy: DeployHook | None = None
+    summary: Summary = _nothing
+    view_permission: str | None = None
 
 
 KINDS: dict[str, ServiceKind] = {}

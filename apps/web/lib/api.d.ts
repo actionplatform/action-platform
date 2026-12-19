@@ -5571,6 +5571,9 @@ export interface components {
             provider: string;
             enabled_by: string | null;
             created_at: string;
+            summary?: {
+                [key: string]: number;
+            };
         };
         AppServices: {
             items: components["schemas"]["AppServiceView"][];

@@ -21,6 +21,15 @@ def keeps_no_secret(db: DbSession, app_id: str) -> None:
         )
 
 
+def counts(db: DbSession, app_id: str) -> dict[str, int]:
+    store = SecretStore(db)
+
+    return {
+        "secrets": store.count_of_app(app_id),
+        "scopes": store.scope_count_of_app(app_id),
+    }
+
+
 SECRETS = ServiceKind(
     KIND,
     "Secrets",
@@ -28,4 +37,6 @@ SECRETS = ServiceKind(
     (PROVIDER,),
     keeps_no_secret,
     DeployTokens(KIND),
+    counts,
+    "secrets.view",
 )

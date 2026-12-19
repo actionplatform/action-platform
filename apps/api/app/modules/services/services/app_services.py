@@ -27,6 +27,10 @@ class AppServicesService:
     def of_app(self, app_id: str) -> list[AppService]:
         return self.store.of_app(app_id)
 
+    def summary(self, app_id: str, kind: str) -> dict[str, int]:
+        """What the app keeps in `kind`, counted without loading it."""
+        return kind_of(kind).summary(self.db, app_id)
+
     @staticmethod
     def available() -> list[ServiceKind]:
         return kinds()

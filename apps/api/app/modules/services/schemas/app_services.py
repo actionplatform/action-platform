@@ -1,6 +1,6 @@
 """An app's services and the kinds the platform offers."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.common import UtcDateTime
 
@@ -18,6 +18,7 @@ class AppServiceView(BaseModel):
     provider: str
     enabled_by: str | None
     created_at: UtcDateTime
+    summary: dict[str, int] = Field(default_factory=dict)
 
 
 class AppServices(BaseModel):
