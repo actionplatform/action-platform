@@ -310,15 +310,15 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apx-aws"
-version = "1.5.1"
+version = "1.6.0"
 description = "AWS for Action Platform: the aws/lambda and aws/amplify deploy targets and the aws-ssm secrets backend."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"plugins\""
 files = [
-    {file = "apx_aws-1.5.1-py3-none-any.whl", hash = "sha256:0eaa906c73c257244daadd72e836c8052f5be9db95a4b6f191402fb15474aa19"},
-    {file = "apx_aws-1.5.1.tar.gz", hash = "sha256:6876a8d11c00a70984f5ed4a63caa875d37d9d1907af1b5914019f187fc697f0"},
+    {file = "apx_aws-1.6.0-py3-none-any.whl", hash = "sha256:f07a0056418c39f28e1ac6317a84977570b91d22c903d42d87433d3859338e5d"},
+    {file = "apx_aws-1.6.0.tar.gz", hash = "sha256:204a3fcbcd932aa863f4f45f803b91faf77f28038ccbbda0e2d5a47ce4ad4066"},
 ]
 
 [package.dependencies]
@@ -333,15 +333,15 @@ dev = ["action-platform[mcp]", "import-linter (>=2)", "pytest (>=8)", "ruff (>=0
 
 [[package]]
 name = "apx-dokploy"
-version = "0.11.0"
+version = "0.11.1"
 description = "Dokploy for Action Platform: the dokploy deploy target (a Docker image the CI publishes, pulled by Dokploy), its overlay, readiness checks, and tools to read projects, applications and deployments."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"plugins\""
 files = [
-    {file = "apx_dokploy-0.11.0-py3-none-any.whl", hash = "sha256:d31a7c7e1ca0b4e1f295563125fa2be7f9fccba2e55bd1dc0d0b9b1886e3b0b8"},
-    {file = "apx_dokploy-0.11.0.tar.gz", hash = "sha256:9e75117c721fe309e877823c89416c4aca003747e4ce4357a673cce778589d13"},
+    {file = "apx_dokploy-0.11.1-py3-none-any.whl", hash = "sha256:f7f9c88fad80553fcd907049b0c37823c5006f8703a2dfec5155a5c1b78c4466"},
+    {file = "apx_dokploy-0.11.1.tar.gz", hash = "sha256:c2c3b87347a73c6478743aa457aade406eaee2a82ad0547661e8e484d27f1b74"},
 ]
 
 [package.dependencies]
@@ -4964,4 +4964,4 @@ plugins = ["apx-aws", "apx-dokploy", "apx-jenkins", "apx-sentry"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "71a7b995c931c36589d8e482123a70fef4ee1cedc86a9ba833f2c23c1b689e31"
+content-hash = "90e1307f5af015bb26cadddda48e25e21afffdd24821631e9b8330d7da643a62"
