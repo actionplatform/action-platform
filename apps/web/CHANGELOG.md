@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.100.0 — 2026-12-19
+
+### Features
+- **web:** thin scrollbars with a transparent track, as on macOS (#2429) (#2430)
+- **agents:** record milestone, review, decision and blocker events on sessions (#2419) (#2425)
+- **web:** agent sessions of the organization under Team (#2401) (#2402)
+
+### Bug Fixes
+- **agents:** keep agent sessions usable after their app is removed (#2418) (#2424)
+- **web:** cover the page with a loading state while the organization switches (#2382) (#2392)
+- **web:** drop the Sessions heading from the app sessions page (#2371) (#2372)
+
 ## v0.99.0 — 2026-12-19
 
 ### Features
