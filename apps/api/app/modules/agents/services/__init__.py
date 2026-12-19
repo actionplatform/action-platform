@@ -1,5 +1,6 @@
 """Agent sessions: who runs which coding agent on which app, and how it ended."""
 
+from app.modules.agents.services.rows import AgentSession, App, Project
 from app.modules.agents.services.sessions import (
     CLOSED,
     FLOW,
@@ -20,8 +21,11 @@ __all__ = [
     "OPEN",
     "RECORDED",
     "STATUSES",
+    "AgentSession",
     "AgentSettingsService",
+    "App",
     "Lens",
+    "Project",
     "SessionsService",
     "Target",
 ]

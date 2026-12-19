@@ -8,7 +8,6 @@ from action_platform.core.access import scope_allows
 from app.api.dependencies import CallerDep, OrgDep
 from app.core.shared.people import label
 from app.modules.agents.api.dependencies import SessionsDep
-from app.modules.agents.models import AgentSession
 from app.modules.agents.schemas import (
     EventRequest,
     Events,
@@ -18,7 +17,7 @@ from app.modules.agents.schemas import (
     SessionRequest,
     SessionView,
 )
-from app.modules.agents.services import SessionsService, Target
+from app.modules.agents.services import AgentSession, SessionsService, Target
 from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 

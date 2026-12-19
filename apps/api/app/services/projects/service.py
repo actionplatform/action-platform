@@ -10,7 +10,7 @@ from app.core.db.database import within
 from app.core.db.models import App, Project
 from app.core.errors import Conflict, Invalid
 from app.core.shared.urls import GitUrl
-from app.modules.agents.services import SessionsService
+from app.modules.agents import SessionsService
 from app.repositories.base import DEFAULT_GIT_AUTHOR
 from app.repositories.projects import AppFootprint
 from app.schemas import InitRequest, InstallSpec, SourceCredentials

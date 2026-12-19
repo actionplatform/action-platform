@@ -15,10 +15,8 @@ from app.api.dependencies import (
     app_of,
     project_of,
 )
-from app.core.db.models import App, Project
 from app.core.shared.people import label
 from app.modules.agents.api.dependencies import ContextDep, SessionsDep
-from app.modules.agents.models import AgentSession
 from app.modules.agents.schemas import (
     EventRequest,
     Events,
@@ -29,7 +27,14 @@ from app.modules.agents.schemas import (
     Sessions,
     SessionView,
 )
-from app.modules.agents.services import Lens, SessionsService, Target
+from app.modules.agents.services import (
+    AgentSession,
+    App,
+    Lens,
+    Project,
+    SessionsService,
+    Target,
+)
 from app.modules.context import Owner
 from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
