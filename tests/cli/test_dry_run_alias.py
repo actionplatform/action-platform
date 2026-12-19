@@ -41,9 +41,5 @@ def test_confirmed_passes_yes_through_and_refuses_both():
     assert confirmed(False, True) is False
     assert confirmed(False, False) is False
 
-    try:
+    with pytest.raises(typer.BadParameter, match="opposites"):
         confirmed(True, True)
-    except click.UsageError as e:
-        assert "opposites" in e.message
-    else:
-        raise AssertionError("both flags were accepted")
