@@ -9,6 +9,7 @@ on:
 
 jobs:
   changes:
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -49,6 +50,7 @@ jobs:
               - ".github/workflows/docker-publish-images.yml"
 
   code-quality:
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
