@@ -310,15 +310,15 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apx-aws"
-version = "1.1.2"
+version = "1.1.5"
 description = "AWS for Action Platform: the aws/lambda and aws/amplify deploy targets and the aws-ssm secrets backend."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"plugins\""
 files = [
-    {file = "apx_aws-1.1.2-py3-none-any.whl", hash = "sha256:040cec1bf247778479d1d19a76ba9aaa248f71c2fbb062241b75fc3afa608f15"},
-    {file = "apx_aws-1.1.2.tar.gz", hash = "sha256:ba909a8a5fda31aaca3365451ea79a01a1b79e11c8815bdd0debba9e2b042f2d"},
+    {file = "apx_aws-1.1.5-py3-none-any.whl", hash = "sha256:25d3844dd2caac805d9907839fbf480c5f90d28ab5901586e2b348407a96190c"},
+    {file = "apx_aws-1.1.5.tar.gz", hash = "sha256:25d521780862d8e0138b6a084287fe9a46bcfaa3873ed1118f0c832980a9698a"},
 ]
 
 [package.dependencies]
