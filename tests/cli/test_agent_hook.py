@@ -109,7 +109,10 @@ class HookCase(unittest.TestCase):
         if not folder.is_dir():
             return []
 
-        return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(folder.glob("*.json"))]
+        return [
+            json.loads(f.read_text(encoding="utf-8"))
+            for f in sorted(folder.glob("*.json"))
+        ]
 
 
 class AppSessionTest(HookCase):
