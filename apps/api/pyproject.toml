@@ -1,6 +1,6 @@
 [project]
 name = "action-platform-api"
-version = "0.16.0"
+version = "0.16.1"
 description = "The hosted Action Platform: accounts, organizations, apps and jobs over the action-platform library."
 readme = "README.md"
 license = "Apache-2.0"
