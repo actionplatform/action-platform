@@ -6,7 +6,7 @@ import { ORGANIZATION_PAGES, subNavPages } from "@/components/layout/nav";
 export default function OrganizationLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <PageHeader title="Team" description="Who is in the organization, what they can reach and what is signed in as them." shortDescription="Members, teams, access, sessions." />
+      <PageHeader title="Team" description="Who is in the organization, what they can reach and what is signed in as them." shortDescription="Members, teams, access, agent sessions, sign-ins." />
       <SubNav label="Team" pages={subNavPages(ORGANIZATION_PAGES)} />
       {children}
     </>

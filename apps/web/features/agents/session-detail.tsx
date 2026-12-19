@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, ArrowLeft, Check, Copy, ExternalLink, GitBranch, MousePointerClick } from "lucide-react";
+import { Activity, ArrowLeft, Check, Copy, ExternalLink, FolderGit2, GitBranch, MousePointerClick } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -87,10 +87,10 @@ export function NoSession() {
 }
 
 type Props = {
-  projectId: string;
+  projectId?: string | null;
   session: AgentSession;
   events: AgentEvent[];
-  proposals: ContextProposals;
+  proposals?: ContextProposals | null;
   eventsFailed?: boolean;
   live?: boolean;
   repo?: string | null;
@@ -101,7 +101,7 @@ type Props = {
 export function SessionDetail({ projectId, session, events, proposals, eventsFailed = false, live = false, repo = null, busy = false, onBack }: Props) {
   const router = useRouter();
   const scroller = useRef<HTMLDivElement>(null);
-  const mine = { ...proposals, items: proposals.items.filter((p) => p.session_id === session.id) };
+  const mine = proposals ? { ...proposals, items: proposals.items.filter((p) => p.session_id === session.id) } : null;
   const running = ACTIVE.has(session.status);
 
   return (
@@ -118,6 +118,12 @@ export function SessionDetail({ projectId, session, events, proposals, eventsFai
           <SessionStatusBadge status={session.status} className="mt-0.5" />
         </div>
         <Meta session={session} repo={repo} />
+        {session.repository && (
+          <div className="flex min-w-0 items-center gap-1.5 text-[13px] text-secondary">
+            <FolderGit2 aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
+            <span className="min-w-0 truncate font-mono" title={session.repository}>{session.repository}</span>
+          </div>
+        )}
         {session.branch && <BranchLine branch={session.branch} href={branchUrl(repo, session.branch)} />}
       </header>
       <div ref={scroller} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 transition-opacity motion-reduce:transition-none md:px-5", busy && "opacity-60")}>
@@ -128,7 +134,7 @@ export function SessionDetail({ projectId, session, events, proposals, eventsFai
               <Markdown source={session.summary} />
             </section>
           )}
-          <ProposalsPanel projectId={projectId} appId={session.app_id} proposals={mine} />
+          {mine && projectId && session.app_id && <ProposalsPanel projectId={projectId} appId={session.app_id} proposals={mine} />}
           {eventsFailed ? (
             <div role="alert" className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-[13px]">
               <span className="text-status-bad">Could not load activity.</span>

@@ -6,3 +6,4 @@ export { SessionStatusBadge } from "./session-status-badge";
 export { LiveSessions } from "./live-sessions";
 export { repoBase } from "./links";
 export { ACTIVE } from "./status";
+export { OrganizationSessionsView } from "./organization-sessions-view";

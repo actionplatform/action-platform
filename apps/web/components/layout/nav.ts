@@ -1,4 +1,4 @@
-import { Activity, Blocks, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, LockKeyhole, Monitor, Package, Plug, Repeat, Rocket, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { Activity, Blocks, Bot, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, LockKeyhole, Monitor, Package, Plug, Repeat, Rocket, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 import type { Grants, Permission } from "@/lib/permissions";
@@ -22,6 +22,7 @@ export const ORGANIZATION_PAGES: SubPage[] = [
   { href: "/organization/members", label: "Members", icon: Users },
   { href: "/organization/teams", label: "Teams", icon: UsersRound },
   { href: "/organization/access", label: "Access", icon: ShieldCheck },
+  { href: "/organization/agent-sessions", label: "Agent sessions", icon: Bot },
   { href: "/organization/sessions", label: "Sessions", icon: KeyRound },
 ];
 
