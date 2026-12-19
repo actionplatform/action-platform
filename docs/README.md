@@ -43,6 +43,7 @@ The website renders these pages at [actionplatform.io/docs](https://actionplatfo
 |---|---|
 | [Deploy from the web](guide_first_deploy.md) | from a fresh instance to a verified deployment |
 | [Deploy to AWS Lambda](guide_aws_lambda.md) | connect an AWS account, apply the overlay, deploy |
+| [Report checks from your own CI](guide_external_ci.md) | commit statuses from a CI you run yourself gate the merge |
 | [Add your own templates](guide_custom_templates.md) | a plain repository or a catalog as templates |
 | [Adopting repositories](use_adopting.md) | import repositories, install the platform files, existing tags, CI and deploys |
 | [Self-hosting](start_self_hosting.md) | `install.sh`, the compose files, Dokploy, environment, upgrades |
