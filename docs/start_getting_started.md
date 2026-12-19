@@ -105,4 +105,5 @@ The release publishes nothing by itself: a deploy starts only when the platform 
 - **Deploy it.** Add a cloud overlay and scopes, then deploy a release: [Deploy from the web](guide_first_deploy.md) on a hosted platform, or [Deploy to AWS Lambda](guide_aws_lambda.md) from the terminal.
 - **Bring an existing repository.** Run `action-platform install` in it instead of `init`: [Adopting repositories](use_adopting.md).
 - **Use an AI agent.** Run `action-platform mcp` and connect Claude Code, Codex or Cursor: [MCP](use_mcp.md).
+- **Record the agent's work.** Claude Code's session hooks install themselves; other clients open a session by hand: [Agent sessions](concept_agent_sessions.md#clients-without-hooks).
 - **Learn the model.** [Core concepts](start_concepts.md).

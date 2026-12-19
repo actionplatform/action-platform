@@ -103,7 +103,7 @@ action-platform agent-sessions events <session> [--app] [--json]                
 action-platform agent-sessions record <session> --kind ci_run|test_result|note --title T [--status s] [--detail md] [--url u] [--app]
 action-platform agent-sessions hook start [--app]   # for the agent's SessionStart hook: opens a claude-code session from the branch; silent, exits 0 on any failure
 action-platform agent-sessions hook stop [--status done|cancelled|failed]   # for the SessionEnd hook: closes it
-action-platform agent-sessions hook install|uninstall|status   # add or remove the two hooks in Claude Code's user settings.json; install also undoes an earlier opt-out, uninstall also stops the automatic install; status shows settings path, installed, plugin and opted out
+action-platform agent-sessions hook install|uninstall|status   # add or remove the two hooks in Claude Code's user settings.json; install also undoes an earlier opt-out, uninstall also stops the automatic install, as does AP_NO_AGENT_HOOKS=1; status shows settings path, installed, plugin and opted out
 action-platform agent-sessions visibility [--set project|maintainers|owner] [--app] [--json]   # who sees the project's agent sessions; --set needs project.manage
 action-platform events follow [--after id] [--kind session|pull_request|ci_run|deployment|approval] [--organization o] [--json]   # the organization's event stream as it arrives, reconnecting from the last id
 action-platform events poll [--after id] [--wait s] [--kind k] [--organization o] [--json]   # one bounded read; prints the next --after
@@ -208,7 +208,7 @@ action-platform branches push [files…] -m "fix(deps): relock" [--pr] [--body t
 action-platform pull-requests merge 42 [--app id|name] [--merge|--yes] # on the hosted platform: the gates and the method; --merge merges; --yes checks and merges in one call when every gate passes
 ```
 
-`push`, `issue` and `merge` take `--session <id>` (or `AP_SESSION_ID`): the call joins that [agent session](concept_agent_sessions.md)'s timeline.
+`push`, `issue` and `merge` take `--session <id>` (or `AP_SESSION_ID`): the call joins that [agent session](concept_agent_sessions.md)'s timeline. Without it the call joins your newest open session on the app. Claude Code's hooks open and close that session; with another client, run `action-platform agent-sessions create` at the start and `agent-sessions close` at the end.
 
 See [git-flow](concept_git_flow.md).
 
