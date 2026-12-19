@@ -56,6 +56,25 @@ class StartBranchTest(TempCase):
             GitFlow(self.repo).start("hotfix", "2", push=False).base, "main"
         )
 
+    def test_the_sync_branch_starts_from_the_stable_branch_even_with_develop(self):
+        git(self.repo, "checkout", "-qb", "develop")
+        git(self.repo, "push", "-q", "-u", "origin", "develop")
+        git(self.repo, "checkout", "-q", "main")
+
+        branch = GitFlow(self.repo).start("chore", "sync-main-abc1234", push=False)
+
+        self.assertEqual(branch.base, "main")
+        self.assertEqual(branch.name, "chore/sync-main-abc1234")
+
+    def test_other_chores_still_start_from_develop(self):
+        git(self.repo, "checkout", "-qb", "develop")
+        git(self.repo, "push", "-q", "-u", "origin", "develop")
+        git(self.repo, "checkout", "-q", "main")
+
+        self.assertEqual(
+            GitFlow(self.repo).start("chore", "7", push=False).base, "develop"
+        )
+
     def test_refuses_dirty_tree_and_duplicates(self):
         GitFlow(self.repo).start("feature", "9", push=False)
         git(self.repo, "checkout", "-q", "main")
