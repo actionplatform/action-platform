@@ -8,7 +8,6 @@ from action_platform.core.access import scope_allows
 from app.api.dependencies import CallerDep, OrgDep
 from app.core.shared.people import label
 from app.modules.agents.api.dependencies import SessionsDep
-from app.modules.agents.models import AgentSession
 from app.modules.agents.schemas import (
     EventRequest,
     Events,
@@ -42,15 +41,7 @@ def _viewer(caller: Caller, org: OrganizationRef) -> str | None:
     return None if caller.is_admin(org.id) else caller.user.id
 
 
-def _session(
-    caller: Caller, org: OrganizationRef, service: SessionsService, session_id: str
-) -> AgentSession:
-    _member(caller, org)
-
-    return service.get_of_organization(org.id, session_id, _viewer(caller, org))
-
-
-def _changeable(caller: Caller, row: AgentSession) -> None:
+def _changeable(caller: Caller, actor_id: str | None, organization_id: str) -> None:
     if not _writes(caller):
         raise HTTPException(
             403,
@@ -64,9 +55,9 @@ def _changeable(caller: Caller, row: AgentSession) -> None:
         )
 
     if (
-        row.actor_id is not None
-        and row.actor_id != caller.user.id
-        and not caller.is_admin(row.organization_id)
+        actor_id is not None
+        and actor_id != caller.user.id
+        and not caller.is_admin(organization_id)
     ):
         raise HTTPException(
             403, "only the person who opened the session, or an admin, changes it"
@@ -126,7 +117,8 @@ def get_organization_agent_session(
     caller: CallerDep,
     service: SessionsDep,
 ) -> SessionView:
-    row = _session(caller, org, service, session_id)
+    _member(caller, org)
+    row = service.get_of_organization(org.id, session_id, _viewer(caller, org))
 
     return SessionView(**SessionsService.view(row))
 
@@ -140,8 +132,9 @@ def close_organization_agent_session(
     service: SessionsDep,
 ) -> SessionView:
     """Close a session as `done`, `cancelled` or `failed`; 409 when it is already closed."""
-    row = _session(caller, org, service, session_id)
-    _changeable(caller, row)
+    _member(caller, org)
+    row = service.get_of_organization(org.id, session_id, _viewer(caller, org))
+    _changeable(caller, row.actor_id, row.organization_id)
     row = service.close(row, body.status, body.summary, body.closed_at)
 
     return SessionView(**SessionsService.view(row))
@@ -155,7 +148,8 @@ def list_organization_agent_session_events(
     service: SessionsDep,
 ) -> Events:
     """The session's timeline, oldest first."""
-    row = _session(caller, org, service, session_id)
+    _member(caller, org)
+    row = service.get_of_organization(org.id, session_id, _viewer(caller, org))
 
     return Events(
         items=[
@@ -173,8 +167,9 @@ def record_organization_agent_session_event(
     service: SessionsDep,
 ) -> EventView:
     """Record a CI run, a test result or a note on an open session; 409 once closed."""
-    row = _session(caller, org, service, session_id)
-    _changeable(caller, row)
+    _member(caller, org)
+    row = service.get_of_organization(org.id, session_id, _viewer(caller, org))
+    _changeable(caller, row.actor_id, row.organization_id)
     event = service.record(
         row,
         body.kind,
