@@ -153,7 +153,7 @@ class SessionHooksTest(unittest.TestCase):
     def test_start_opens_nothing_when_opted_out(self):
         session_hooks.opt_out()
 
-        with mock.patch("action_platform.cli.commands.agent_hook._open") as opened:
+        with mock.patch("action_platform.cli.agent_spool.replay") as opened:
             agent_hook._start({"session_id": "s"}, None)
 
         opened.assert_not_called()

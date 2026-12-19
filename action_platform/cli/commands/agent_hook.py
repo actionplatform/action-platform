@@ -7,21 +7,25 @@ import json
 import re
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
 import typer
 
-from action_platform.cli import session_hooks
+from action_platform.cli import agent_spool, session_hooks
 from action_platform.cli.commands.agents import _target
 
 app = typer.Typer(
-    help="Session hooks of a coding agent: `start` opens a session, `stop` closes it. Always exit 0, so a hook never blocks the agent.",
+    help="Session hooks of a coding agent: `start` opens a session, `stop` closes it, on the repository's app or else on the organization; offline they spool to disk and a later run sends them. Always exit 0, so a hook never blocks the agent.",
     no_args_is_help=True,
 )
 
 PROVIDER = "claude-code"
-STATE = Path.home() / ".cache" / "action-platform" / "agent-sessions"
+STATE = agent_spool.ROOT
+BUDGET_SECONDS = 8.0
+FLUSH_SECONDS = 4.0
 ISSUE_IN_BRANCH = re.compile(r"^[a-z]+/(\d+)")
 SAFE = re.compile(r"[^A-Za-z0-9._-]")
 
@@ -38,94 +42,112 @@ def _payload() -> dict[str, Any]:
     return found if isinstance(found, dict) else {}
 
 
-def _state_file(payload: dict[str, Any]) -> Path | None:
-    key = SAFE.sub("", str(payload.get("session_id") or ""))
-
-    return STATE / key if key else None
+def _key(payload: dict[str, Any]) -> str:
+    return SAFE.sub("", str(payload.get("session_id") or ""))
 
 
-def _branch(cwd: Path) -> str | None:
+def _git(cwd: Path, *args: str) -> str | None:
+    if not cwd.is_dir():
+        return None
+
     try:
         out = subprocess.run(
-            ["git", "-C", str(cwd), "rev-parse", "--abbrev-ref", "HEAD"],
+            ["git", "-C", str(cwd), *args],
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=5,
             check=False,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return None
 
+    return out or None
+
+
+def _branch(cwd: Path) -> str | None:
+    out = _git(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+
     return out if out and out != "HEAD" else None
 
 
-def title_of(branch: str | None, issue: str | None) -> str:
+def _repository(cwd: Path) -> str | None:
+    return _git(cwd, "remote", "get-url", "origin")
+
+
+def title_of(branch: str | None, issue: str | None, folder: str | None = None) -> str:
     if branch and issue:
         return f"#{issue} {branch}"
 
-    return branch or "coding session"
+    if branch and folder:
+        return f"{folder} {branch}"
+
+    return branch or folder or "coding session"
 
 
-def _start(payload: dict[str, Any], app_: str | None) -> None:
-    state = _state_file(payload)
-
-    if state is None or session_hooks.disabled():
-        return
-
-    STATE.mkdir(parents=True, exist_ok=True)
-
-    try:
-        state.touch(exist_ok=False)
-    except FileExistsError:
-        return
-
-    try:
-        _open(payload, app_, state)
-    except Exception:
-        state.unlink(missing_ok=True)
-        raise
+def _within(work: Any) -> None:
+    """Run `work` for at most the hook's budget; whatever it does not finish stays spooled."""
+    worker = threading.Thread(target=lambda: _quiet(work), daemon=True)
+    worker.start()
+    worker.join(BUDGET_SECONDS)
 
 
-def _open(payload: dict[str, Any], app_: str | None, state: Path) -> None:
+def _quiet(work: Any) -> None:
+    with contextlib.suppress(Exception):
+        work()
+
+
+def _record(payload: dict[str, Any], key: str) -> dict[str, Any]:
     cwd = Path(str(payload.get("cwd") or Path.cwd()))
     branch = _branch(cwd)
     match = ISSUE_IN_BRANCH.match(branch or "")
     issue = match.group(1) if match else None
 
-    with contextlib.chdir(cwd):
-        remote, project_id, app_id, org = _target(app_)
-
-    body = {
-        k: v
-        for k, v in (
-            ("provider", PROVIDER),
-            ("title", title_of(branch, issue)),
-            ("model", payload.get("model")),
-            ("issue", issue),
-            ("branch", branch),
-        )
-        if isinstance(v, str) and v
+    return {
+        "session_id": key,
+        "cwd": str(cwd),
+        "provider": PROVIDER,
+        "title": title_of(branch, issue, cwd.name or None),
+        "model": payload.get("model"),
+        "issue": issue,
+        "branch": branch,
+        "repository": _repository(cwd),
+        "started_at": agent_spool.stamp(),
     }
-    made = remote.create_agent_session(project_id, app_id, body, org)
-    state.write_text(
-        json.dumps({"session": made.id, "app": app_ or app_id, "cwd": str(cwd)}),
-        encoding="utf-8",
-    )
 
 
-def _stop(payload: dict[str, Any], status: str) -> None:
-    state = _state_file(payload)
+def _flush(skip: str | None) -> None:
+    with contextlib.suppress(Exception):
+        agent_spool.flush(STATE, time.monotonic() + FLUSH_SECONDS, skip)
 
-    if state is None or not state.exists():
+
+def _start(payload: dict[str, Any], app_: str | None = None) -> None:
+    key = _key(payload)
+
+    if session_hooks.disabled():
         return
 
-    kept = json.loads(state.read_text(encoding="utf-8") or "{}")
-
-    if not kept.get("session"):
-        state.unlink()
+    if not key:
+        _flush(None)
 
         return
 
+    state = STATE / key
+    STATE.mkdir(parents=True, exist_ok=True)
+
+    try:
+        state.touch(exist_ok=False)
+    except FileExistsError:
+        _flush(key)
+
+        return
+
+    spooled = agent_spool.spool_file(key)
+    agent_spool.write(spooled, {**_record(payload, key), "app": app_})
+    _flush(key)
+    agent_spool.replay(spooled, state)
+
+
+def _legacy_close(kept: dict[str, Any], status: str) -> None:
     cwd = Path(kept.get("cwd") or Path.cwd())
 
     with contextlib.chdir(cwd if cwd.is_dir() else Path.cwd()):
@@ -134,7 +156,42 @@ def _stop(payload: dict[str, Any], status: str) -> None:
     remote.close_agent_session(
         project_id, app_id, kept["session"], {"status": status}, org
     )
-    state.unlink()
+
+
+def _stop(payload: dict[str, Any], status: str) -> None:
+    key = _key(payload)
+
+    if session_hooks.disabled():
+        return
+
+    if not key:
+        _flush(None)
+
+        return
+
+    state = STATE / key
+    spooled = agent_spool.spool_file(key)
+    ended = {"status": status, "closed_at": agent_spool.stamp()}
+    record = agent_spool.read(spooled) if spooled.exists() else {}
+    kept = agent_spool.read(state) if state.exists() else {}
+
+    if record and not record.get("closed_at"):
+        agent_spool.write(spooled, {**record, **ended})
+    elif not record and kept.get("session") and "profile" in kept:
+        agent_spool.write(spooled, {"place": kept, **ended})
+    elif not record and kept.get("session"):
+        _legacy_close(kept, status)
+        state.unlink(missing_ok=True)
+
+        return
+    elif not record:
+        state.unlink(missing_ok=True)
+        _flush(key)
+
+        return
+
+    _flush(key)
+    agent_spool.replay(spooled, state)
 
 
 @app.command("start")
@@ -143,18 +200,25 @@ def start(
         None, "--app", help="App id or name; default: this repository's app"
     ),
 ) -> None:
-    """Open a session for the agent's run on this repository's app; reads the hook's JSON on stdin."""
-    with contextlib.suppress(Exception):
-        _start(_payload(), app_)
+    """Open a session for the agent's run: on this repository's app under any logged-in profile, else on the organization, else spooled; reads the hook's JSON on stdin."""
+    payload = _payload()
+    _within(lambda: _start(payload, app_))
 
 
 @app.command("stop")
 def stop(
     status: str = typer.Option("done", "--status", help="done, cancelled or failed"),
 ) -> None:
-    """Close the session `start` opened for this agent run; reads the hook's JSON on stdin."""
-    with contextlib.suppress(Exception):
-        _stop(_payload(), status)
+    """Close the session `start` opened for this agent run, or spool its end; reads the hook's JSON on stdin."""
+    payload = _payload()
+    _within(lambda: _stop(payload, status))
+
+
+@app.command("flush")
+def flush() -> None:
+    """Send the sessions spooled while offline or logged out, with their real times."""
+    sent = agent_spool.flush(STATE, time.monotonic() + 60)
+    typer.echo(f"sent: {sent}")
 
 
 @app.command("install")

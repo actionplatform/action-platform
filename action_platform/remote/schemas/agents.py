@@ -9,14 +9,15 @@ class AgentSession(Open):
     """`status` is `running` or `waiting` while open, `done`, `cancelled` or `failed` once closed."""
 
     id: str
-    project_id: str
-    app_id: str
+    project_id: str | None = None
+    app_id: str | None = None
     actor_id: str | None = None
     actor_name: str | None = None
     provider: str
     model: str | None = None
     issue: str | None = None
     branch: str | None = None
+    repository: str | None = None
     title: str
     status: str
     summary: str | None = None
