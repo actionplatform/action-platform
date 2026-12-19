@@ -5521,6 +5521,7 @@ export interface components {
             code_host: boolean;
             protection: boolean;
             adoption: boolean;
+            open_sessions?: number;
             drafts: boolean;
             manifest: boolean | null;
             lost: string[];
@@ -8489,6 +8490,7 @@ export interface components {
             updated_at: string;
             closed_at: string | null;
             proposal_id?: string | null;
+            app_removed?: boolean;
         };
         Sessions: {
             items: components["schemas"]["SessionView"][];

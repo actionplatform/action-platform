@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session as DbSession
 
+from app.core.db.models import App
 from app.core.shared.clock import now
 from app.core.shared.ids import new_id
 from app.modules.agents.models import AgentSession
@@ -19,6 +20,14 @@ SEARCHED = (
     AgentSession.model,
     AgentSession.actor_name,
 )
+
+
+def _detached():
+    """Sessions of no app, or of an app removed since."""
+    return or_(
+        AgentSession.app_id.is_(None),
+        ~exists().where(App.id == AgentSession.app_id),
+    )
 
 
 class SessionStore:
@@ -58,10 +67,9 @@ class SessionStore:
         page: int = 1,
         per: int = 20,
     ) -> Page[AgentSession]:
-        """The organization's sessions that belong to no app, newest first."""
+        """The organization's sessions that belong to no app, or to an app removed since, newest first."""
         query = select(AgentSession).where(
-            AgentSession.organization_id == organization_id,
-            AgentSession.app_id.is_(None),
+            AgentSession.organization_id == organization_id, _detached()
         )
 
         if statuses:
@@ -87,7 +95,7 @@ class SessionStore:
         return self.db.scalars(
             select(AgentSession).where(
                 AgentSession.organization_id == organization_id,
-                AgentSession.app_id.is_(None),
+                _detached(),
                 AgentSession.id == session_id,
             )
         ).one_or_none()
@@ -118,6 +126,16 @@ class SessionStore:
                 AgentSession.app_id == app_id, AgentSession.id == session_id
             )
         ).one_or_none()
+
+    def count_open(self, app_id: str, statuses: tuple[str, ...]) -> int:
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(AgentSession)
+                .where(AgentSession.app_id == app_id, AgentSession.status.in_(statuses))
+            )
+            or 0
+        )
 
     def create(self, values: dict) -> AgentSession:
         moment = now()

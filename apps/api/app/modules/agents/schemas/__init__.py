@@ -101,6 +101,7 @@ class SessionView(BaseModel):
     updated_at: UtcDateTime
     closed_at: UtcDateTime | None
     proposal_id: str | None = None
+    app_removed: bool = False
 
 
 class EventRequest(BaseModel):

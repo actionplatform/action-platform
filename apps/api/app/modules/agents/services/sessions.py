@@ -143,6 +143,27 @@ class SessionsService:
 
         return row
 
+    def of_removed_app(
+        self,
+        organization_id: str,
+        app_id: str,
+        session_id: str,
+        lens: Lens | None = None,
+    ) -> AgentSession:
+        """A session whose app `app_id` was removed since; 404 when the app still exists or the session is another app's."""
+        row = self.store.get_of_organization(organization_id, session_id)
+
+        hidden = lens is not None and row is not None and not lens.sees(row.actor_id)
+
+        if row is None or row.app_id != app_id or hidden:
+            raise NotFound("agent session not found")
+
+        return row
+
+    def open_on(self, app_id: str) -> int:
+        """How many open sessions the app has."""
+        return self.store.count_open(app_id, OPEN)
+
     def current(self, app_id: str, actor_id: str) -> str | None:
         """The id of the person's newest open session on the app, if any."""
         self.expire(app_id=app_id)

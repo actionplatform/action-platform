@@ -10,7 +10,7 @@ from app.shared.db import KEY, SHORT, Base, now
 
 
 class AgentSession(Base):
-    """`status` is `running` or `waiting` while open, `done`, `cancelled` or `failed` once closed; `actor_id` is the person whose token opened it."""
+    """`status` is `running` or `waiting` while open, `done`, `cancelled` or `failed` once closed; `actor_id` is the person whose token opened it; `app_id` stays after its app is removed, so the session outlives it."""
 
     __tablename__ = "agent_session"
     __table_args__ = (
@@ -27,9 +27,7 @@ class AgentSession(Base):
     project_id: Mapped[str | None] = mapped_column(
         KEY, ForeignKey("project.id", ondelete="CASCADE")
     )
-    app_id: Mapped[str | None] = mapped_column(
-        KEY, ForeignKey("app.id", ondelete="CASCADE")
-    )
+    app_id: Mapped[str | None] = mapped_column(KEY)
     actor_id: Mapped[str | None] = mapped_column(KEY)
     actor_name: Mapped[str | None] = mapped_column(SHORT)
     provider: Mapped[str] = mapped_column(String(64), nullable=False)

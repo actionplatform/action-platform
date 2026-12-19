@@ -10,6 +10,7 @@ from app.core.db.database import within
 from app.core.db.models import App, Project
 from app.core.errors import Conflict, Invalid
 from app.core.shared.urls import GitUrl
+from app.modules.agents.services import SessionsService
 from app.repositories.base import DEFAULT_GIT_AUTHOR
 from app.repositories.projects import AppFootprint
 from app.schemas import InitRequest, InstallSpec, SourceCredentials
@@ -163,6 +164,7 @@ class ProjectService:
     def removal(self, org: OrganizationRef, app: App) -> dict[str, Any]:
         """What removing `app` loses, and whether its repository has platform.toml: without one it cannot be added again until the platform is installed on it."""
         kept = AppFootprint(self.writes.db).of(app)
+        sessions = SessionsService(self.writes.db).open_on(app.id)
         drafts = self.apps.registry.drafts
         manifest = self._has_manifest(org, app)
         lost = [
@@ -193,10 +195,14 @@ class ProjectService:
             "registry_id": app.registry_id,
             "name": app.name,
             **kept,
+            "open_sessions": sessions,
             "drafts": bool(drafts is not None and drafts.paths(app.registry_id)),
             "manifest": manifest,
             "lost": lost,
-            "warnings": [NO_MANIFEST] if manifest is False else [],
+            "warnings": [
+                *([NO_MANIFEST] if manifest is False else []),
+                *_sessions_kept(sessions),
+            ],
         }
 
     def _has_manifest(self, org: OrganizationRef, app: App) -> bool | None:
@@ -255,3 +261,14 @@ class ProjectService:
         )
 
         return {"tags": problem, **errors}
+
+
+def _sessions_kept(count: int) -> list[str]:
+    if not count:
+        return []
+
+    noun = "session" if count == 1 else "sessions"
+
+    return [
+        f"{count} open agent {noun} stay readable, recordable and closable after the removal, marked app_removed"
+    ]

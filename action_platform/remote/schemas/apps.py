@@ -89,6 +89,7 @@ class AppRemoval(Open):
     code_host: bool = False
     protection: bool = False
     adoption: bool = False
+    open_sessions: int = 0
     drafts: bool = False
     manifest: bool | None = None
     lost: list[str] = Field(default_factory=list)

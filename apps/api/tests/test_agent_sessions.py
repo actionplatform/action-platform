@@ -184,3 +184,80 @@ class PermissionTest(SessionsCase):
         bob = self.outsider()
 
         self.assertEqual(self.client.get(BASE, headers=self.h(bob)).status_code, 404)
+
+
+class AppRemovedTest(SessionsCase):
+    def remove_app(self) -> None:
+        from app.core.db.models import App
+
+        with self.app.state.db.session() as s:
+            s.delete(s.get(App, "a1"))
+
+    def test_the_removal_preview_counts_the_open_sessions(self):
+        self.open()
+        closed = self.open()
+        self.client.post(
+            f"{BASE}/{closed['id']}/close", json={"status": "done"}, headers=self.h()
+        )
+
+        res = self.client.get("/api/v1/projects/p1/apps/a1/removal", headers=self.h())
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["open_sessions"], 1)
+        self.assertTrue(
+            any("1 open agent session" in w for w in res.json()["warnings"])
+        )
+
+    def test_a_session_outlives_its_app(self):
+        made = self.open()
+        self.remove_app()
+
+        got = self.client.get(f"{BASE}/{made['id']}", headers=self.h())
+
+        self.assertEqual(got.status_code, 200, got.text)
+        self.assertTrue(got.json()["app_removed"])
+        self.assertEqual(got.json()["app_id"], "a1")
+
+        recorded = self.client.post(
+            f"{BASE}/{made['id']}/events",
+            json={"kind": "note", "title": "App removed"},
+            headers=self.h(),
+        )
+
+        self.assertEqual(recorded.status_code, 201, recorded.text)
+
+        events = self.client.get(f"{BASE}/{made['id']}/events", headers=self.h())
+
+        self.assertEqual([e["title"] for e in events.json()["items"]], ["App removed"])
+
+        by_org = self.client.get(
+            f"/api/v1/agent-sessions/{made['id']}", headers=self.h()
+        )
+
+        self.assertEqual(by_org.status_code, 200, by_org.text)
+        self.assertTrue(by_org.json()["app_removed"])
+
+        org_record = self.client.post(
+            f"/api/v1/agent-sessions/{made['id']}/events",
+            json={"kind": "note", "title": "Still here"},
+            headers=self.h(),
+        )
+
+        self.assertEqual(org_record.status_code, 201, org_record.text)
+
+        closed = self.client.post(
+            f"{BASE}/{made['id']}/close",
+            json={"status": "done", "summary": "Moved on"},
+            headers=self.h(),
+        )
+
+        self.assertEqual(closed.status_code, 200, closed.text)
+        self.assertEqual(closed.json()["status"], "done")
+        self.assertIsNone(closed.json()["proposal_id"])
+
+    def test_a_session_of_another_live_app_is_not_reached_through_a_removed_one(self):
+        made = self.open()
+
+        got = self.client.get(f"/api/v1/agent-sessions/{made['id']}", headers=self.h())
+
+        self.assertEqual(got.status_code, 404)

@@ -12,6 +12,14 @@ from action_platform.remote.schemas import (
 )
 
 
+def _one(project: str | None, app: str | None, session: str) -> str:
+    """The session's path: through its app, or through the organization once the app was removed."""
+    if project is None or app is None:
+        return f"agent-sessions/{session}"
+
+    return f"projects/{project}/apps/{app}/agent-sessions/{session}"
+
+
 class AgentSessionsAPI(Resource):
     def agent_sessions(
         self,
@@ -40,13 +48,17 @@ class AgentSessionsAPI(Resource):
         )
 
     def agent_session(
-        self, project: str, app: str, session: str, organization: str | None = None
+        self,
+        project: str | None,
+        app: str | None,
+        session: str,
+        organization: str | None = None,
     ) -> AgentSession:
         return _as(
             AgentSession,
             self._call(
                 "GET",
-                f"projects/{project}/apps/{app}/agent-sessions/{session}",
+                _one(project, app, session),
                 None,
                 organization,
             ),
@@ -77,7 +89,7 @@ class AgentSessionsAPI(Resource):
             AgentSession,
             self._call(
                 "PATCH",
-                f"projects/{project}/apps/{app}/agent-sessions/{session}",
+                _one(project, app, session),
                 body,
                 organization,
             ),
@@ -85,8 +97,8 @@ class AgentSessionsAPI(Resource):
 
     def close_agent_session(
         self,
-        project: str,
-        app: str,
+        project: str | None,
+        app: str | None,
         session: str,
         body: dict,
         organization: str | None = None,
@@ -95,7 +107,7 @@ class AgentSessionsAPI(Resource):
             AgentSession,
             self._call(
                 "POST",
-                f"projects/{project}/apps/{app}/agent-sessions/{session}/close",
+                _one(project, app, session) + "/close",
                 body,
                 organization,
             ),
@@ -118,13 +130,17 @@ class AgentSessionsAPI(Resource):
         )
 
     def agent_session_events(
-        self, project: str, app: str, session: str, organization: str | None = None
+        self,
+        project: str | None,
+        app: str | None,
+        session: str,
+        organization: str | None = None,
     ) -> AgentSessionEvents:
         return _as(
             AgentSessionEvents,
             self._call(
                 "GET",
-                f"projects/{project}/apps/{app}/agent-sessions/{session}/events",
+                _one(project, app, session) + "/events",
                 None,
                 organization,
             ),
@@ -132,8 +148,8 @@ class AgentSessionsAPI(Resource):
 
     def record_agent_session_event(
         self,
-        project: str,
-        app: str,
+        project: str | None,
+        app: str | None,
         session: str,
         body: dict,
         organization: str | None = None,
@@ -142,7 +158,7 @@ class AgentSessionsAPI(Resource):
             AgentSessionEvent,
             self._call(
                 "POST",
-                f"projects/{project}/apps/{app}/agent-sessions/{session}/events",
+                _one(project, app, session) + "/events",
                 body,
                 organization,
             ),

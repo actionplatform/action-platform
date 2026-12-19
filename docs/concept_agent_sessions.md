@@ -82,6 +82,10 @@ The MCP server's instructions tell an agent the same. A session opened by hand i
 
 Close a session with its final status and, optionally, a short Markdown `summary` (at most 8 KB): the decisions and pitfalls worth keeping. The summary becomes a proposed context entry of the app (`proposal_id` in the answer), not a saved one: it is not in the context list, search or prompts. A person with `app.configure` saves it, with edits, or discards it (`context proposals|save|discard`, `context_proposals`, `context_save`, `context_discard`, or the app's Context page). Nothing reaches the app's context without that step, and the saved context stays what a new session reads before it starts.
 
+## When the app is removed
+
+Removing an app keeps its sessions and their events: `app_id` stays on them, and they answer `app_removed: true`. The app's routes still read, record on and close them, and so do the organization's (`GET|POST /api/v1/agent-sessions/{id}`, `…/events`, `…/close`), which list them beside the sessions of no app. The MCP tools (`agent_sessions_get`, `agent_sessions_record`, `agent_sessions_close`, `agent_sessions_events`) fall back to the organization's routes when the app is gone. Closing one with a summary proposes no context entry, since the app has none. The removal preview (`apps_remove` dry run, `GET …/removal`) counts the open sessions in `open_sessions` and warns about them.
+
 ## Event stream
 
 `GET /api/v1/events/stream` sends the organization's changes as Server-Sent Events, so an editor or the web follows them without polling: sessions created, updated and closed, and pull requests, CI runs, deployments and approvals created or changed. A subscriber receives only the events on the projects and apps its token reaches, nothing for an app it cannot see. Every event has an id: reconnect with `Last-Event-ID` and the stream replays what came after it.

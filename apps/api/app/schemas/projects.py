@@ -405,6 +405,7 @@ class AppRemoval(BaseModel):
     code_host: bool
     protection: bool
     adoption: bool
+    open_sessions: int = 0
     drafts: bool
     manifest: bool | None
     lost: list[str]

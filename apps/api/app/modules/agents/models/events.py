@@ -25,9 +25,7 @@ class AgentSessionEvent(Base):
         ForeignKey(f"{SCHEMA}.agent_session.id", ondelete="CASCADE"),
         nullable=False,
     )
-    app_id: Mapped[str | None] = mapped_column(
-        KEY, ForeignKey("app.id", ondelete="CASCADE")
-    )
+    app_id: Mapped[str | None] = mapped_column(KEY)
     actor_id: Mapped[str | None] = mapped_column(KEY)
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
