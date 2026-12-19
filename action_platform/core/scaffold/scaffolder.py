@@ -136,10 +136,18 @@ def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) ->
     if reason is not None:
         raise TemplateError(f"cloud {cloud.name} does not support {template}: {reason}")
 
-    if not cloud.supports(type_, language):
+    if not cloud.supports(
+        type_, language, has_dockerfile=(project / "Dockerfile").is_file()
+    ):
+        hint = (
+            "; add a Dockerfile to the app to deploy any other language"
+            if cloud.dockerfile
+            else ""
+        )
+
         raise TemplateError(
             f"cloud {cloud.name} does not support {type_}/{language} "
-            f"(types: {cloud.types or 'any'}, languages: {cloud.languages or 'any'})"
+            f"(types: {cloud.types or 'any'}, languages: {cloud.languages or 'any'}){hint}"
         )
 
     root = cloud.root or repo
