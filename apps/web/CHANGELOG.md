@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.102.0 — 2026-12-19
+
+### Features
+- **web:** secrets tables, settings tab and danger zone (#2444) (#2452)
+
 ## v0.101.0 — 2026-12-19
 
 ### Features
