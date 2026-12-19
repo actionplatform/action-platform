@@ -43,7 +43,7 @@ describe("Rail collapse", () => {
     renderRail(true);
     expect(screen.getByRole("button", { name: "Collapse menu" })).toHaveAttribute("aria-expanded", "true");
     expect(within(rail()).getByRole("link", { name: "Dashboard" })).toHaveTextContent("Dashboard");
-    expect(screen.getByText("Acme")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Acme/ })).toHaveTextContent("Acme");
     expect(screen.getByRole("button", { name: "Account: Ana Souza" })).toHaveTextContent("Ana Souza");
   });
 
