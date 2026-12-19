@@ -146,3 +146,43 @@ class CapabilityTest(unittest.TestCase):
         self.assertNotIsInstance(
             SourceBitbucket(repo="a/b", token="t"), DescribesChanges
         )
+
+
+class GithubRepositoryTest(unittest.TestCase):
+    def setUp(self):
+        self.host = SourceGithub(repo="a/b", token="t")
+
+    def test_the_current_name_of_a_renamed_repository(self):
+        answers = Answers(
+            {
+                "/repos/a/b": {
+                    "full_name": "c/d",
+                    "clone_url": "https://github.com/c/d.git",
+                    "default_branch": "main",
+                }
+            }
+        )
+
+        with mock.patch.object(rest, "call", answers):
+            found = self.host.repository("a/b")
+
+        self.assertIsNotNone(found)
+        self.assertEqual(
+            (found.full_name, found.clone_url, found.default_branch),
+            ("c/d", "https://github.com/c/d.git", "main"),
+        )
+
+    def test_an_unknown_repository_is_none(self):
+        with mock.patch.object(rest, "call", Answers({})):
+            self.assertIsNone(self.host.repository("a/b"))
+
+    def test_only_github_describes_a_repository(self):
+        from action_platform.abc.source_host import DescribesRepository
+
+        self.assertIsInstance(self.host, DescribesRepository)
+        self.assertNotIsInstance(
+            SourceGitlab(repo="a/b", token="t"), DescribesRepository
+        )
+        self.assertNotIsInstance(
+            SourceBitbucket(repo="a/b", username="u", token="t"), DescribesRepository
+        )
