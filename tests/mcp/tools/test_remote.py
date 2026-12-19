@@ -613,13 +613,19 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         ("a1", 7, True),
         {},
     ),
-    ("sync_develop", {"id": "a1"}, "sync_develop", ("a1", True), {}),
     (
         "sync_develop",
-        {"id": "a1", "dry_run": False},
+        {"id": "a1"},
+        "sync_develop",
+        ("a1", True),
+        {"organization": None},
+    ),
+    (
+        "sync_develop",
+        {"id": "a1", "dry_run": False, "organization": "acme"},
         "sync_develop",
         ("a1", False),
-        {},
+        {"organization": "acme"},
     ),
     (
         "create_issue",

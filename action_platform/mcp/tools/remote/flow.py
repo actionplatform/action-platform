@@ -339,6 +339,7 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="true only lists what develop lacks of main/master and the branch it would open"
             ),
         ] = True,
+        organization: OrgId = None,
     ) -> schemas.SyncDevelopPreview | schemas.BackMergeOpened | schemas.Pending:
         """Bring the stable branch (main/master) back into develop; only that direction.
 
@@ -358,7 +359,7 @@ def register(mcp: Any, remote: Remote) -> None:
         the release scope. GitHub and GitLab only.
         """
         return hide(
-            remote.sync_develop(id, dry_run),
+            remote.sync_develop(id, dry_run, organization=organization),
             "branches_list shows the back-merge branch once it is open",
         )
 

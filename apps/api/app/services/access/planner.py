@@ -16,6 +16,7 @@ from action_platform.core.manifest.manifest import dump_toml
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import guarded
 from app.core.access.rules import (
+    NESTED,
     WORKSPACE_ROOTS,
     checks_itself,
     nested_app,
@@ -111,8 +112,8 @@ class Planner:
 
     def decide(
         self, headers: dict[str, str], method: str, path: str, body: bytes
-    ) -> tuple[Caller, Plan | None]:
-        """The caller and, for a workspace route, the plan; None for the directory routes, which check access themselves."""
+    ) -> tuple[Caller, Plan | None, str | None]:
+        """The caller, the plan for a workspace route (None for the directory routes, which check access themselves) and, for a project route written with `-`, the path with the app's own project."""
         with self.state.db.session() as db:
             auth = AuthService(db, self.state.secrets, self.state.verification_uri)
             caller = resolve_caller(headers, db, auth)
@@ -138,7 +139,7 @@ class Planner:
                 path = "apps"
 
             if checks_itself(method, path) or path.split("/")[0] not in WORKSPACE_ROOTS:
-                return caller, None
+                return caller, None, self._project_path(directory, caller, path)
 
             authorizer = Authorizer(directory)
             target = authorizer.target(caller, method, path, headers)
@@ -300,17 +301,39 @@ class Planner:
                 allowed &= directory.registry_ids_of(project.organization_id, listed)
             new_body = json.dumps(parsed).encode() if parsed is not None else b""
 
-            return caller, Plan(
-                target,
-                new_body,
-                new_method,
-                allowed,
-                credentials,
-                path,
-                nested is not None or listed is not None,
-                guard,
-                attached,
+            return (
+                caller,
+                Plan(
+                    target,
+                    new_body,
+                    new_method,
+                    allowed,
+                    credentials,
+                    path,
+                    nested is not None or listed is not None,
+                    guard,
+                    attached,
+                ),
+                None,
             )
+
+    @staticmethod
+    def _project_path(
+        directory: AccessDirectory, caller: Caller, path: str
+    ) -> str | None:
+        """`projects/-/apps/<app>/...` with the project holding the app, when it is in an organization the caller belongs to; None otherwise, so the route answers as it always did."""
+        found = NESTED.match(path)
+
+        if found is None or found.group(1) != ANY_PROJECT:
+            return None
+
+        app_id, rest = found.group(2), found.group(3)
+        held = directory.app_by_id(app_id) or directory.app_by_registry_id(app_id)
+
+        if held is None or caller.member_of(held[1].organization_id) is None:
+            return None
+
+        return f"projects/{held[1].id}/apps/{held[0].id}" + (f"/{rest}" if rest else "")
 
     @staticmethod
     def _workspace_path(

@@ -236,16 +236,25 @@ class FlowAPI(JobsAPI):
         return found
 
     def sync_develop(
-        self, id: str, dry_run: bool = True, wait: float = JOB_WAIT_SECONDS
+        self,
+        id: str,
+        dry_run: bool = True,
+        wait: float = JOB_WAIT_SECONDS,
+        organization: str | None = None,
     ) -> SyncDevelopPreview | BackMergeOpened | JobQueued:
         """A dry run answers inline with what develop lacks of the stable branch; otherwise the `back_merge` job that opens the sync pull request, followed until it ends or `wait` seconds pass."""
         path = f"projects/-/apps/{id}/sync-develop"
 
         if dry_run:
-            return _as(SyncDevelopPreview, self._call("POST", path, {"dry_run": True}))
+            return _as(
+                SyncDevelopPreview,
+                self._call("POST", path, {"dry_run": True}, organization),
+            )
 
         return self._followed(
-            self._queue(path, {"dry_run": False}), BackMergeOpened, wait
+            self._queue(path, {"dry_run": False}, organization),
+            BackMergeOpened,
+            wait,
         )
 
     def back_merge(self, id: str) -> BackMergeView | None:

@@ -21,8 +21,10 @@ from action_platform.remote.schemas import (
 
 
 class JobsAPI(Resource):
-    def _queue(self, path: str, body: dict) -> JobQueued:
-        return _as(JobQueued, self._call("POST", path, body))
+    def _queue(
+        self, path: str, body: dict, organization: str | None = None
+    ) -> JobQueued:
+        return _as(JobQueued, self._call("POST", path, body, organization))
 
     def wait_job(self, id: str, timeout: float = JOB_WAIT_SECONDS) -> Job:
         """Job `id` once it finished, or as it stands when `timeout` seconds passed; a poll that fails is retried until then."""

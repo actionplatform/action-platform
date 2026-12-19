@@ -764,6 +764,49 @@ class OrganizationFromProjectTest(GateCase):
 
         self.assertEqual(res.status_code, 400)
 
+    def sync(self, app: str, project: str, headers: dict):
+        return self.client.post(
+            f"/api/v1/projects/{project}/apps/{app}/sync-develop",
+            json={"dry_run": True},
+            headers=headers,
+        )
+
+    def test_a_dash_project_reaches_a_project_route_for_every_organization(self):
+        real = self.sync("a1", "p1", self.h(self.every))
+        dash = self.sync("a1", "-", self.h(self.every))
+
+        self.assertEqual(dash.status_code, real.status_code, dash.text)
+        self.assertNotIn("X-Organization", dash.text)
+        self.assertNotIn("project not found", dash.text)
+
+    def test_a_dash_project_reaches_a_project_route_for_a_normal_token(self):
+        token = self.token(f"read write release org:{self.org['id']}")
+
+        real = self.sync("a1", "p1", self.h(token))
+        dash = self.sync("a1", "-", self.h(token))
+
+        self.assertEqual(dash.status_code, real.status_code, dash.text)
+        self.assertNotIn("project not found", dash.text)
+
+    def test_a_dash_project_with_an_unknown_app_stays_unknown(self):
+        dash = self.sync("nope", "-", self.h(self.every))
+
+        self.assertEqual(dash.status_code, 400)
+        self.assertIn("X-Organization", dash.text)
+
+    def test_a_dash_project_does_not_reach_an_app_of_another_organization(self):
+        from app.core.db.models import App, Organization, Project
+
+        with self.app.state.db.session() as s:
+            s.add(Organization(id="foreign", name="Gamma", slug="gamma"))
+            s.add(Project(id="px", organization_id="foreign", name="X", slug="x"))
+            s.add(App(id="ax", project_id="px", registry_id="rx", name="other"))
+
+        dash = self.sync("ax", "-", self.h(self.every))
+
+        self.assertEqual(dash.status_code, 400)
+        self.assertIn("X-Organization", dash.text)
+
 
 class LegacyAppsNeedACallerTest(GateCase):
     ROLES = ("owner", "admin", "maintainer", "deployer", "developer", "viewer")
