@@ -68,6 +68,7 @@ from app.api.routes.projects import (
     scopes as project_scopes,
 )
 from app.modules.agents.api import (
+    organization_routes as agent_organization_routes,
     sessions_routes as agent_sessions_routes,
     settings_routes as agent_settings_routes,
 )
@@ -126,6 +127,7 @@ routers = [
     project_branches,
     context_routes,
     agent_sessions_routes,
+    agent_organization_routes,
     agent_settings_routes,
     event_stream_routes,
     live_routes,

@@ -55,13 +55,15 @@ class AgentSettings(BaseModel):
 
 
 class SessionRequest(BaseModel):
-    """`provider` names the agent (`claude-code`, `codex`, `gemini-cli`, `copilot`); `issue` and `branch` say what it works on."""
+    """`provider` names the agent (`claude-code`, `codex`, `gemini-cli`, `copilot`); `issue`, `branch` and `repository` say what it works on; `started_at` keeps the real start of a session recorded late, never after now."""
 
     provider: Provider
     title: Title
     model: Short | None = None
     issue: Short | None = None
     branch: Short | None = None
+    repository: Short | None = None
+    started_at: UtcDateTime | None = None
 
 
 class SessionChange(BaseModel):
@@ -74,22 +76,24 @@ class SessionChange(BaseModel):
 
 
 class SessionClose(BaseModel):
-    """`summary` is Markdown: the decisions and pitfalls worth keeping, at most 8 KB."""
+    """`summary` is Markdown: the decisions and pitfalls worth keeping, at most 8 KB; `closed_at` keeps the real end of a session closed late, between its start and now."""
 
     status: Closed
     summary: Summary | None = None
+    closed_at: UtcDateTime | None = None
 
 
 class SessionView(BaseModel):
     id: str
-    project_id: str
-    app_id: str
+    project_id: str | None
+    app_id: str | None
     actor_id: str | None
     actor_name: str | None
     provider: str
     model: str | None
     issue: str | None
     branch: str | None
+    repository: str | None = None
     title: str
     status: str
     summary: str | None
@@ -132,6 +136,16 @@ class Events(BaseModel):
     items: list[EventView]
 
 
+class SessionPage(BaseModel):
+    """One page of the organization's sessions the caller sees, newest first, and whether the caller may open one."""
+
+    items: list[SessionView]
+    total: int
+    page: int
+    per: int
+    can_write: bool
+
+
 class Sessions(BaseModel):
     """The sessions found, newest first, and whether the caller may open one."""
 
@@ -148,6 +162,7 @@ __all__ = [
     "Open",
     "SessionChange",
     "SessionClose",
+    "SessionPage",
     "SessionRequest",
     "SessionView",
     "Sessions",

@@ -165,7 +165,7 @@ def close_agent_session(
     app = app_of(writes, caller, project, app_id)
     row = service.get(app.id, session_id)
     _require(_may_change(caller, project, row.actor_id))
-    row = service.close(row, body.status, body.summary)
+    row = service.close(row, body.status, body.summary, body.closed_at)
     proposal = None
 
     if row.summary:
