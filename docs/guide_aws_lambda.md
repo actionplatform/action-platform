@@ -50,7 +50,7 @@ In the app, open **Settings › Deploy**, pick **Deploy target** `aws/lambda` an
 | `samconfig.toml` | SAM settings per environment |
 | `Makefile` | one line, `ap-build package` |
 | `requirements/` | example IAM policies |
-| `.github/workflows/deploy.yml` | optional; deploys with GitHub's own OIDC. Delete it when the platform deploys |
+| `.github/workflows/deploy.yml` | optional; runs only when dispatched (inputs `version` and `registry`), never on a push, and deploys with GitHub's own OIDC. Delete it when the platform deploys |
 
 Press **Commit changes** and merge the pull request. From a terminal, `action-platform cloud set aws/lambda` applies the same overlay.
 
