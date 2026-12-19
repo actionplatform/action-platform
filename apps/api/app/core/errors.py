@@ -108,3 +108,12 @@ class CloneFailed(ServiceError):
     code = "clone_failed"
     retryable = True
     hint = "retry; if it keeps failing, report it with the repository url"
+
+
+class InstallFailed(ServiceError):
+    """Installing the platform on a repository failed for a reason the platform did not expect."""
+
+    status = 502
+    code = "install_failed"
+    retryable = True
+    hint = "retry; if it keeps failing, report it with the repository url"

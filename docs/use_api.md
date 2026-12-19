@@ -203,7 +203,7 @@ Each app runs on its own, so one failure never stops the others; `reason` names 
 
 ## Errors
 
-`ActionPlatformError` and its subclasses (`ReleaseError`, `BranchError`, `PullRequestError`, `SyncError`, `TemplateError`, `InstallError`) answer `400 {"detail": "…"}` with a message meant for the user; `HTTPException` carries `404`, `409`, `410` and `422` (`{"code": "needs_install"}` when a repository has no `platform.toml`). Anything else is a `500` and reaches Sentry when `AP_SENTRY_DSN` is set ([observability](concept_observability.md)).
+`ActionPlatformError` and its subclasses (`ReleaseError`, `BranchError`, `PullRequestError`, `SyncError`, `TemplateError`, `InstallError`) answer `400 {"detail": "…"}` with a message meant for the user; `HTTPException` carries `404`, `409`, `410` and `422` (`{"code": "needs_install"}` when a repository has no `platform.toml`). Adding an app with `install` answers a typed error when a step fails: `clone_timeout` (504) or `clone_failed` (502) for the clone, `install_failed` (502) for an unexpected install failure; the detail says what was left behind (a new repository is never left registered and the temporary clone is always deleted). Anything else is a `500` and reaches Sentry when `AP_SENTRY_DSN` is set ([observability](concept_observability.md)).
 
 ## Identity
 
