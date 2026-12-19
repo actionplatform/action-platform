@@ -1,0 +1,143 @@
+name: Stage Docker
+
+on:
+  pull_request:
+    branches: ["master"]
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component to stage, api or web
+        required: true
+        type: string
+      version:
+        description: Version the image will carry, without the leading v
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: stage-${{ github.head_ref || format('{0}-{1}', inputs.component, inputs.version) }}
+  cancel-in-progress: true
+
+jobs:
+  resolve:
+    name: Resolve component and version
+    if: github.event_name == 'workflow_dispatch' || (startsWith(github.head_ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      stage: ${{ steps.which.outputs.stage }}
+      component: ${{ steps.which.outputs.component }}
+      version: ${{ steps.which.outputs.version }}
+      images: ${{ steps.which.outputs.images }}
+      context: ${{ steps.which.outputs.context }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Resolve the release branch
+        id: which
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          INPUT_COMPONENT: ${{ inputs.component }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$HEAD_REF" ]; then
+            name="${HEAD_REF#release/}"
+            comp="${name%%-*}"
+            version="${name#*-}"
+          else
+            comp="$INPUT_COMPONENT"
+            version="${INPUT_VERSION#v}"
+          fi
+
+          case "$comp" in
+            api|web) ;;
+            *) echo "stage=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' || { echo "stage=false" >> "$GITHUB_OUTPUT"; exit 0; }
+
+          {
+            echo "stage=true"
+            echo "component=$comp"
+            echo "version=$version"
+            echo "images=$(.github/scripts/images.sh matrix "$comp")"
+            echo "context=$(.github/scripts/images.sh context "$comp")"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Stage ${{ matrix.image }}${{ matrix.suffix }}
+    needs: resolve
+    if: needs.resolve.outputs.stage == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.images) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image names and tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/action-platform-${{ matrix.image }}
+          tags: |
+            type=raw,value=ctx-${{ needs.resolve.outputs.context }}${{ matrix.suffix }}
+          labels: |
+            org.opencontainers.image.title=action-platform-${{ matrix.image }}
+            org.opencontainers.image.description=Action Platform ${{ matrix.image }}
+            org.opencontainers.image.vendor=Action Platform
+            org.opencontainers.image.version=${{ needs.resolve.outputs.version }}
+
+      - name: Look for an image already staged
+        id: staged
+        run: |
+          if docker buildx imagetools inspect "${{ steps.meta.outputs.tags }}" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and push
+        if: steps.staged.outputs.found != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile.${{ needs.resolve.outputs.component }}
+          target: ${{ matrix.target }}
+          build-args: ${{ matrix.suffix != '' && format('PLUGINS={0}', matrix.plugins) || '' }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
+          cache-from: type=gha,scope=${{ matrix.image }}${{ matrix.suffix }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}${{ matrix.suffix }}
+
+      - name: Summary
+        run: |
+          {
+            echo "### Staged"
+            echo
+            echo "- \`${{ steps.meta.outputs.tags }}\`"
+            echo "- Already staged: ${{ steps.staged.outputs.found }}"
+          } >> "$GITHUB_STEP_SUMMARY"
