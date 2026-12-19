@@ -109,6 +109,15 @@ class ChangeText:
 
 
 @dataclass
+class RepositoryRow:
+    """A repository as its source host names it now: its full name, clone url and default branch."""
+
+    full_name: str
+    clone_url: str
+    default_branch: str
+
+
+@dataclass
 class TagRow:
     """One tag as a source host reports it: the commit it points at, its date and subject (the tag's own for an annotated tag)."""
 

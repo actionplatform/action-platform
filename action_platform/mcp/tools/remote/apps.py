@@ -189,7 +189,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = False,
     ) -> schemas.AppEntry | schemas.Pending:
-        """git fetch + fast-forward the platform's clone. Run before auditing or releasing. It runs on the platform's worker and is followed until it ends; one still running after 15 minutes answers its `status`, and apps_get shows the clone once it is current. Needs app.sync."""
+        """git fetch + fast-forward the platform's clone. Run before auditing or releasing. It runs on the platform's worker and is followed until it ends; one still running after 15 minutes answers its `status`, and apps_get shows the clone once it is current. A repository renamed or transferred on the code host moves the app's url and source_host.repo to its current name, the app's id and history kept. Needs app.sync."""
         return hide(
             remote.sync_app(id, reset=reset),
             "apps_get shows the clone once it is current",

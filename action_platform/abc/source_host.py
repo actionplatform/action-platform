@@ -25,6 +25,7 @@ if TYPE_CHECKING:
         PullRequestState,
         ReleaseRef,
         ReleaseRow,
+        RepositoryRow,
         TagRow,
     )
 
@@ -237,6 +238,14 @@ class ReadsRepository(Protocol):
 
     def tags(self, repo: str) -> "list[TagRow]":
         """Every tag, newest first."""
+
+
+@runtime_checkable
+class DescribesRepository(Protocol):
+    """A host that names a repository as it is now, after a rename or a transfer."""
+
+    def repository(self, repo: str) -> "RepositoryRow | None":
+        """The current full name, clone url and default branch of `repo`; None when the host does not know it."""
 
 
 @runtime_checkable

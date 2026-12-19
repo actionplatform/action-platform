@@ -21,7 +21,11 @@ from app.schemas import InstallSpec, SourceCredentials
 from app.services.projects.apps.base import AppsBase
 from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import INSTALL_CLONE_TIMEOUT, Workspaces
-from app.services.workspace.host import host_reader
+from app.services.workspace.host import (
+    RepositoryName,
+    host_reader,
+    host_repository,
+)
 from app.services.workspace.remote_snapshot import RemoteSnapshot, branch_row
 from app.services.workspace.snapshot import SnapshotService
 
@@ -182,6 +186,24 @@ class AppInventory(AppsBase):
         else:
             log.info("sync of %s without reset", id)
 
+        found = self._follow(id, credentials)
+        synced = self._synced(id, credentials, reset, clone)
+
+        if found is None:
+            return synced
+
+        self._name_source(id, found.full_name)
+        self._restate(id)
+
+        return asdict(self.registry.get(id))
+
+    def _synced(
+        self,
+        id: str,
+        credentials: SourceCredentials | None,
+        reset: bool,
+        clone: AbstractContextManager | None,
+    ) -> dict:
         remote = self._remote(id, credentials, reset)
 
         if remote is not None:
@@ -242,6 +264,70 @@ class AppInventory(AppsBase):
             snapshots.set(id, snapshot)
 
         return asdict(self.registry.get(id))
+
+    def _follow(
+        self, id: str, credentials: SourceCredentials | None
+    ) -> RepositoryName | None:
+        """The repository as its host names it now, the app's url moved to it after a rename or a transfer; None, the app untouched, when the host does not say."""
+        entry = self.registry.get(id)
+        repo = GitUrl(entry.url).repo if entry.url else None
+
+        try:
+            found = host_repository(credentials, repo)
+        except Exception:
+            log.warning(
+                "repository name of %s not read from the host", id, exc_info=True
+            )
+
+            return None
+
+        if found is None or repo is None:
+            return None
+
+        if found.full_name != repo:
+            entry.url = (
+                entry.url.replace(repo, found.full_name)
+                if repo in entry.url
+                else found.clone_url
+            )
+            self.registry.register(entry)
+            log.info(
+                "%s follows its repository from %s to %s", id, repo, found.full_name
+            )
+
+        return found
+
+    def _restate(self, id: str) -> None:
+        snapshots = SnapshotStore(self.registry.store.database)
+        found = snapshots.get(id)
+
+        if found is None:
+            return
+
+        entry = self.registry.get(id)
+        data = found[0]
+        detail = data.get("detail") or {}
+
+        if (detail.get("url"), detail.get("default_branch")) == (
+            entry.url,
+            entry.default_branch,
+        ):
+            return
+
+        data["detail"] = {
+            **detail,
+            "url": entry.url,
+            "default_branch": entry.default_branch,
+        }
+        snapshots.set(id, data)
+
+    def _name_source(self, id: str, name: str) -> None:
+        data = self.configs.get(id) or {}
+        host = data.get("source_host") or {}
+
+        if host.get("repo") and host["repo"] != name:
+            data["source_host"] = {**host, "repo": name}
+            self.configs.set(id, data)
 
     def _remote(
         self, id: str, credentials: SourceCredentials | None, reset: bool = False

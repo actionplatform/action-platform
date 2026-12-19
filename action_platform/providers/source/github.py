@@ -33,6 +33,7 @@ from action_platform.core.context import (
     PullRequestState,
     ReleaseRef,
     ReleaseRow,
+    RepositoryRow,
     TagRow,
 )
 from action_platform.core.exception import BranchProtected, ProviderError
@@ -726,6 +727,19 @@ class SourceGithub(SourceHost):
             return None
 
         return data if isinstance(data, dict) else None
+
+    def repository(self, repo: str) -> RepositoryRow | None:
+        data = self._described(f"/repos/{repo}")
+
+        if data is None or not data.get("full_name"):
+            return None
+
+        return RepositoryRow(
+            full_name=data["full_name"],
+            clone_url=data.get("clone_url")
+            or f"https://github.com/{data['full_name']}.git",
+            default_branch=data.get("default_branch") or "",
+        )
 
     def change_request(self, repo: str, number: int) -> ChangeText | None:
         return _text(self._described(f"/repos/{repo}/pulls/{number}"))
