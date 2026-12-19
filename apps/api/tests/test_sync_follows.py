@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import dataclass
 from unittest import mock
 
-from action_platform.core.context import RepositoryRow
 from action_platform.core.exception import ProviderError
 from tests.test_clone_free import CloneFreeCase, TestClient
+
+
+@dataclass
+class RepositoryRow:
+    full_name: str
+    clone_url: str
+    default_branch: str
 
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")

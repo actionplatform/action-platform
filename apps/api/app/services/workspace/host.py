@@ -2,13 +2,25 @@
 
 from __future__ import annotations
 
-from action_platform.abc.source_host import DescribesRepository, ReadsRepository
-from action_platform.core.context import RepositoryRow
+from typing import Protocol, runtime_checkable
+
+from action_platform.abc.source_host import ReadsRepository
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.hosted.remote import RemoteRefs, remote_refs
 from action_platform.providers.source import build_source_host
 from app.schemas import SourceCredentials
 from app.services.workspace import git_auth as auth
+
+
+class RepositoryName(Protocol):
+    full_name: str
+    clone_url: str
+    default_branch: str
+
+
+@runtime_checkable
+class NamesRepository(Protocol):
+    def repository(self, repo: str) -> RepositoryName | None: ...
 
 
 def _source(credentials: SourceCredentials | None, repo: str | None) -> object | None:
@@ -38,11 +50,11 @@ def host_reader(
 
 def host_repository(
     credentials: SourceCredentials | None, repo: str | None
-) -> RepositoryRow | None:
+) -> RepositoryName | None:
     """`repo` as the host behind `credentials` names it now; None when that host does not say."""
     source = _source(credentials, repo)
 
-    if repo is None or not isinstance(source, DescribesRepository):
+    if repo is None or not isinstance(source, NamesRepository):
         return None
 
     return source.repository(repo)

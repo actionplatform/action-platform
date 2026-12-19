@@ -7,7 +7,6 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict
 
 from action_platform.core import rest
-from action_platform.core.context import RepositoryRow
 from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.hosted.remote import remote_refs
@@ -22,7 +21,11 @@ from app.schemas import InstallSpec, SourceCredentials
 from app.services.projects.apps.base import AppsBase
 from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import INSTALL_CLONE_TIMEOUT, Workspaces
-from app.services.workspace.host import host_reader, host_repository
+from app.services.workspace.host import (
+    RepositoryName,
+    host_reader,
+    host_repository,
+)
 from app.services.workspace.remote_snapshot import RemoteSnapshot, branch_row
 from app.services.workspace.snapshot import SnapshotService
 
@@ -264,7 +267,7 @@ class AppInventory(AppsBase):
 
     def _follow(
         self, id: str, credentials: SourceCredentials | None
-    ) -> RepositoryRow | None:
+    ) -> RepositoryName | None:
         """The repository as its host names it now, the app's url moved to it after a rename or a transfer; None, the app untouched, when the host does not say."""
         entry = self.registry.get(id)
         repo = GitUrl(entry.url).repo if entry.url else None
