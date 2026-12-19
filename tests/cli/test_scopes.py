@@ -83,7 +83,7 @@ def platform(monkeypatch, tmp_path):
 
 
 def run(*args: str):
-    return CliRunner(mix_stderr=False).invoke(app, list(args))
+    return CliRunner().invoke(app, list(args))
 
 
 def test_the_group_offers_the_five_verbs_and_no_platform_toml_editing():

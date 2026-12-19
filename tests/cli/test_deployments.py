@@ -116,7 +116,7 @@ def squeezed(text: str) -> str:
 
 
 def run(*args: str):
-    return CliRunner(mix_stderr=False).invoke(app, list(args))
+    return CliRunner().invoke(app, list(args))
 
 
 def test_create_is_a_dry_run_unless_yes(link):

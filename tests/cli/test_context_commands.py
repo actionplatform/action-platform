@@ -149,7 +149,7 @@ class ContextCommandsTest(TempCase):
         )
 
     def run_cli(self, *args: str):
-        return CliRunner(mix_stderr=False).invoke(app, list(args))
+        return CliRunner().invoke(app, list(args))
 
     def test_deployments_list_and_bare_deployments_read_the_same(self):
         bare = self.run_cli("deployments", "--app", "orders")
@@ -331,8 +331,8 @@ class ContextCommandsTest(TempCase):
 
 class GitflowGroupTest(TempCase):
     def test_bare_gitflow_still_audits_and_audit_does_the_same(self):
-        bare = CliRunner(mix_stderr=False).invoke(app, ["gitflow"])
-        named = CliRunner(mix_stderr=False).invoke(app, ["gitflow", "audit"])
+        bare = CliRunner().invoke(app, ["gitflow"])
+        named = CliRunner().invoke(app, ["gitflow", "audit"])
 
         self.assertEqual(bare.output, named.output)
         self.assertEqual(bare.exit_code, named.exit_code)
