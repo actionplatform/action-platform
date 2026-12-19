@@ -170,3 +170,15 @@ class ReleaseStoreTest(GateCase):
             "/api/v1/projects/p1/apps/a1/deployments", headers=self.h()
         ).json()
         self.assertTrue(all(d["release_id"] for d in body["deployments"]))
+
+    def test_ensure_leaves_a_fresh_unchanged_row_untouched(self):
+        with self.app.state.db.session() as s:
+            store = self.store(s)
+            row = store.ensure("a1", "api/v1.0.0", "git", sha="a" * 40)
+            first = row.synced_at
+            s.commit()
+
+            again = store.ensure("a1", "api/v1.0.0", "git", sha="a" * 40)
+
+            self.assertEqual(again.synced_at, first)
+            self.assertFalse(s.is_modified(again))

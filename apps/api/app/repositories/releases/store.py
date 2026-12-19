@@ -14,6 +14,8 @@ from action_platform.core.scopes import shape_of
 from app.core.db.models import Release
 from app.core.shared.clock import now
 
+SYNC_REFRESH_SECONDS = 300
+
 HOST_FIELDS = ("name", "body", "url", "author", "prerelease", "draft", "published_at")
 
 
@@ -92,6 +94,8 @@ class ReleaseStore:
         component, version = split_tag(tag)
         shape = fields.pop("shape", None)
 
+        created = row is None
+
         if row is None:
             row = Release(
                 id=str(uuid.uuid4()),
@@ -122,10 +126,21 @@ class ReleaseStore:
                 if key in HOST_FIELDS and value is not None:
                     setattr(row, key, value)
 
-        row.synced_at = now()
+        current = now()
+
+        if created or self.db.is_modified(row) or self._stale(row, current):
+            row.synced_at = current
+
         self.db.flush()
 
         return row
+
+    @staticmethod
+    def _stale(row: Release, current: datetime) -> bool:
+        if row.synced_at is None:
+            return True
+
+        return (current - row.synced_at).total_seconds() > SYNC_REFRESH_SECONDS
 
     def from_tags(self, app_id: str, tags: list[dict[str, Any]]) -> int:
         """Every tag of the clone as a row — the source that catches what no host names."""
