@@ -86,6 +86,16 @@ class SecretStore:
             or 0
         )
 
+    def scope_count_of_app(self, app_id: str) -> int:
+        return int(
+            self.db.scalar(
+                select(func.count(func.distinct(SecretScope.scope))).where(
+                    SecretScope.app_id == app_id
+                )
+            )
+            or 0
+        )
+
     def add(
         self, organization_id: str, app_id: str, name: str, actor: str | None
     ) -> Secret:

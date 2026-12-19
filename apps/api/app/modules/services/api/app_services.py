@@ -1,5 +1,7 @@
 """An app's services: what it enabled and what the platform offers. Reading takes reaching the app; enabling and disabling take `app.configure` on its project."""
 
+from collections.abc import Callable
+
 from fastapi import APIRouter, Response
 
 from app.api.dependencies import (
@@ -22,19 +24,27 @@ router = APIRouter(prefix="/api/v1", tags=["services"])
 CONFIGURE = "app.configure"
 
 
-def _view(row) -> AppServiceView:
+def _view(row, summary: dict[str, int] | None = None) -> AppServiceView:
     return AppServiceView(
         kind=row.kind,
         name=kind_of(row.kind).name,
         provider=row.provider,
         enabled_by=row.enabled_by,
         created_at=row.created_at,
+        summary=summary or {},
     )
 
 
-def _listing(service: AppServicesService, app_id: str) -> AppServices:
+def _listing(
+    service: AppServicesService, app_id: str, summarize: Callable[[str], bool]
+) -> AppServices:
     return AppServices(
-        items=[_view(row) for row in service.of_app(app_id)],
+        items=[
+            _view(
+                row, service.summary(app_id, row.kind) if summarize(row.kind) else None
+            )
+            for row in service.of_app(app_id)
+        ],
         available=[
             ServiceKindView(
                 kind=k.kind,
@@ -47,6 +57,12 @@ def _listing(service: AppServicesService, app_id: str) -> AppServices:
     )
 
 
+def _may_view(caller, project, kind: str) -> bool:
+    permission = kind_of(kind).view_permission
+
+    return permission is None or caller.may(project, permission)[0]
+
+
 @router.get(BASE)
 def list_services(
     project_id: str,
@@ -57,9 +73,13 @@ def list_services(
     service: AppServicesDep,
 ) -> AppServices:
     """The services the app enabled and every kind it could enable."""
-    _, app = app_at(writes, caller, org, project_id, app_id)
+    project, app = app_at(writes, caller, org, project_id, app_id)
 
-    return _listing(service, app.id)
+    return _listing(
+        service,
+        app.id,
+        lambda kind: _may_view(caller, project, kind),
+    )
 
 
 @router.put(BASE + "/{kind}")
