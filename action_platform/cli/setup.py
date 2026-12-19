@@ -182,7 +182,7 @@ app.add_typer(app_cmd.app, name="apps", rich_help_panel=PROJECT)
 app.add_typer(projects_cmd.app, name="projects", rich_help_panel=PROJECT)
 app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 agents_cmd.app.add_typer(agent_hook_cmd.app, name="hook")
-agents_cmd.app.command("tokens")(agent_tokens_cmd.tokens)
+agents_cmd.app.add_typer(agent_tokens_cmd.app, name="tokens")
 app.add_typer(agents_cmd.app, name="agent-sessions", rich_help_panel=PROJECT)
 app.add_typer(events_cmd.app, name="events", rich_help_panel=PROJECT)
 

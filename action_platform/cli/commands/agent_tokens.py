@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Iterator
@@ -10,9 +11,11 @@ from pathlib import Path
 from typing import Any
 
 import typer
+from mcp.server.mcpserver import MCPServer
 from rich.console import Console
 
 from action_platform.cli import session_hooks
+from action_platform.mcp.tools.remote import agents, flow
 
 console = Console()
 
@@ -159,15 +162,7 @@ def recorded(root: Path, days: int) -> Usage:
 
 
 def catalog() -> dict[str, int] | None:
-    """The tokens the session tools and the `session_id` parameter add to every conversation that loads the platform's MCP tools; None when the MCP package is missing."""
-    try:
-        from mcp.server.mcpserver import MCPServer
-
-        from action_platform.mcp.tools.remote import agents, flow
-    except ImportError:
-        return None
-
-    import asyncio
+    """The tokens the session tools and the `session_id` parameter add to every conversation that loads the platform's MCP tools."""
 
     async def measure() -> dict[str, int]:
         sessions = MCPServer("sessions")
@@ -202,6 +197,12 @@ def catalog() -> dict[str, int] | None:
         return None
 
 
+app = typer.Typer(
+    help="Estimate the tokens agent sessions cost.", invoke_without_command=True
+)
+
+
+@app.callback()
 def tokens(
     days: int = typer.Option(
         7,
