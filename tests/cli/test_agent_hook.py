@@ -199,7 +199,7 @@ class SpoolTest(HookCase):
         ended = kept[0]["closed_at"]
 
         self.login(None, [])
-        result = CliRunner().invoke(app, ["agent-sessions", "flush"])
+        result = CliRunner().invoke(app, ["agent-sessions", "hook", "flush"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         opened, closed = self.sent
