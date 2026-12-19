@@ -19,6 +19,7 @@ export function secretsTabs(root: string, count: number | undefined, audit: bool
     { id: "secrets", label: "Secrets", href: root, count },
     { id: "runtime-tokens", label: "Runtime tokens", href: `${root}/runtime-tokens` },
     ...(audit ? [{ id: "access-log", label: "Access log", href: `${root}/access-log` }] : []),
+    { id: "settings", label: "Settings", href: `${root}/settings` },
   ];
 }
 
@@ -32,6 +33,7 @@ export function SecretsLayout({ projectId, projectName, appId, appName, count, a
   const primary = cn(buttonVariants({ size: "md" }));
 
   const menu: (MenuItem | "separator")[] = [
+    { label: "Secrets settings", onSelect: () => router.push(`${root}/settings`) },
     ...(access.audit ? [{ label: "Access log", onSelect: () => router.push(`${root}/access-log`) }] : []),
     ...(access.backend ? [{ label: "Backend connection", onSelect: () => router.push("/connect/secrets") }] : []),
   ];

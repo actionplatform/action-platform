@@ -37,6 +37,7 @@ type Props<T> = {
   rowHref?: (row: T) => string;
   onRowSelect?: (row: T) => void;
   description?: ReactNode;
+  headless?: boolean;
 };
 
 const INTERACTIVE = "a, button, input, select, textarea, [role='menu'], [role='menuitem']";
@@ -126,7 +127,7 @@ export function PageFooter({ paging, noun, pageKey, shown, sizes = PER_PAGE }: {
   );
 }
 
-export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun, meta, action, newHref, newLabel = "New", empty, pageKey, rowClassName, rowHref, onRowSelect, description }: Props<T>) {
+export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun, meta, action, newHref, newLabel = "New", empty, pageKey, rowClassName, rowHref, onRowSelect, description, headless }: Props<T>) {
   const router = useRouter();
   const open = (row: T) => (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
@@ -140,21 +141,23 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
 
   return (
     <section className="@container overflow-clip border border-border bg-surface" style={{ borderRadius: TABLE.radius }}>
-      <header className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-0" style={{ minHeight: TABLE.toolbar }}>
-        <div className="min-w-0 sm:py-2">
-          <div className="flex min-w-0 items-baseline gap-3">
-            <h2 className="truncate text-sm font-semibold">{title}</h2>
-            <span className="truncate text-[13px] text-secondary">{paging.total} {paging.total === 1 ? noun[0] : noun[1]}{meta && <span className="hidden sm:inline"> · {meta}</span>}</span>
+      {!headless && (
+        <header className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-0" style={{ minHeight: TABLE.toolbar }}>
+          <div className="min-w-0 sm:py-2">
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h2 className="truncate text-sm font-semibold">{title}</h2>
+              <span className="truncate text-[13px] text-secondary">{paging.total} {paging.total === 1 ? noun[0] : noun[1]}{meta && <span className="hidden sm:inline"> · {meta}</span>}</span>
+            </div>
+            {description && <p className="mt-0.5 truncate text-[13px] text-secondary">{description}</p>}
           </div>
-          {description && <p className="mt-0.5 truncate text-[13px] text-secondary">{description}</p>}
-        </div>
-        {(action || newHref) && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 [&>*]:min-h-9 [&>*]:flex-1 sm:[&>*]:min-h-8 sm:[&>*]:flex-none">
-            {action}
-            {newHref && <NewLink href={newHref} label={newLabel} />}
-          </div>
-        )}
-      </header>
+          {(action || newHref) && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2 [&>*]:min-h-9 [&>*]:flex-1 sm:[&>*]:min-h-8 sm:[&>*]:flex-none">
+              {action}
+              {newHref && <NewLink href={newHref} label={newLabel} />}
+            </div>
+          )}
+        </header>
+      )}
 
       <ul className="divide-y divide-border-subtle @2xl:hidden">
         {paging.total === 0 && (

@@ -49,25 +49,26 @@ export function TokensTable({ projectId, appId, tokens, scopes, canManage, apiUr
     <>
       {issued && <IssuedToken token={issued} apiUrl={apiUrl} onDone={() => setIssued(null)} />}
       <DataTable
+        headless
         title="Runtime tokens"
-        description="Each reads the app's secrets in one scope, read-only, through the platform."
         rows={page.items}
         paging={page}
         rowKey={(t) => t.id}
         noun={["token", "tokens"]}
         empty={{ icon: KeyRound, title: "No runtime tokens", text: "Deploys get one on their own; issue one here for local development or another runtime." }}
         columns={[
-          { key: "name", label: "Token", width: 26, render: (t) => <Cell><span className="block truncate font-medium">{t.name || t.prefix}</span><span className="block truncate font-mono text-[12px] text-secondary">{t.prefix}…</span></Cell> },
-          { key: "scope", label: "Scope", width: 14, render: (t) => <Cell mono>{t.scope}</Cell> },
-          { key: "state", label: "State", width: 12, render: (t) => <Badge tone={STATE_TONE[tokenState(t)]}>{tokenState(t)}</Badge> },
+          { key: "name", label: "Name", width: 20, render: (t) => <Cell><span className="block truncate font-medium">{t.name || t.prefix}</span><span className="block truncate font-mono text-[12px] text-secondary">{t.prefix}…</span></Cell> },
+          { key: "scope", label: "Scopes", width: 12, render: (t) => <Cell mono>{t.scope}</Cell> },
+          { key: "state", label: "Status", width: 10, render: (t) => <Badge tone={STATE_TONE[tokenState(t)]}>{tokenState(t)}</Badge> },
+          { key: "created", label: "Created", width: 14, hideBelow: "lg", render: (t) => <Cell muted>{relativeTime(t.created_at)}</Cell> },
+          { key: "expires", label: "Expires", width: 14, hideBelow: "md", render: (t) => <Cell muted>{t.expires_at ? new Date(t.expires_at).toLocaleDateString() : "Never"}</Cell> },
           { key: "used", label: "Last used", width: 22, hideBelow: "md", render: (t) => <Cell muted title={t.last_address ?? undefined}>{t.last_used_at ? `${relativeTime(t.last_used_at)}${t.last_address ? ` · ${t.last_address}` : ""}` : "Never"}</Cell> },
-          { key: "expires", label: "Expires", width: 18, hideBelow: "md", render: (t) => <Cell muted>{t.expires_at ? new Date(t.expires_at).toLocaleDateString() : "Never"}</Cell> },
           {
             key: "actions",
             label: "Actions",
             width: 8,
             actions: true,
-            render: (t) => canManage && !t.revoked_at ? <Menu label={`Actions for ${t.name || t.prefix}`} items={[{ label: "Revoke", onSelect: () => { setError(null); setRevoking(t); } }]} trigger={({ toggle, open, id }) => <Button size="icon" variant="ghost" aria-label={`Actions for ${t.name || t.prefix}`} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>} /> : null,
+            render: (t) => canManage && !t.revoked_at ? <Menu label={`Actions for ${t.name || t.prefix}`} items={[{ label: "Revoke", onSelect: () => { setError(null); setRevoking(t); } }]} trigger={({ toggle, open, id }) => <Button size="icon" variant="ghost" aria-label={`Actions for ${t.name || t.prefix}`} title={`Actions for ${t.name || t.prefix}`} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>} /> : null,
           },
         ]}
       />

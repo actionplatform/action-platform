@@ -36,3 +36,21 @@ export function expiryOf(text: string): number | null {
 export function runtimeEnv(token: string, url: string): string {
   return `AP_RUNTIME_TOKEN=${token}\nAP_API_URL=${url}`;
 }
+
+export const SHOWN_SCOPES = 2;
+
+export function filterSecrets<T extends { name: string; scopes: { scope: string }[] }>(rows: T[], query: string, scope: string): T[] {
+  const needle = query.trim().toLowerCase();
+
+  return rows.filter((row) => (!needle || row.name.toLowerCase().includes(needle)) && (!scope || row.scopes.some((s) => s.scope === scope)));
+}
+
+export function scopesOf(rows: { scopes: { scope: string }[] }[]): string[] {
+  return [...new Set(rows.flatMap((row) => row.scopes.map((s) => s.scope)))].sort();
+}
+
+export function filterLog<T extends { name: string; scope: string; action: string; outcome: string }>(rows: T[], query: string, outcome: string): T[] {
+  const needle = query.trim().toLowerCase();
+
+  return rows.filter((row) => (!outcome || (outcome === "failed" ? row.outcome === "failed" : row.outcome !== "failed")) && (!needle || `${row.name} ${row.scope} ${row.action}`.toLowerCase().includes(needle)));
+}

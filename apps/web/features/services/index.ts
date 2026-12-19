@@ -10,6 +10,7 @@ export { isCategory, NO_FILTERS, type AppServiceState, type ServiceDefinition, t
 export { serviceById } from "./registry";
 export { appServiceStates } from "./load";
 export { SecretsLayout } from "./secrets/secrets-layout";
+export { SecretsSettings } from "./secrets/secrets-settings";
 export { SecretsSetup } from "./secrets/secrets-setup";
 export { AccessLogTable } from "./secrets/access-log-table";
 export { SecretForm } from "./secrets/secret-form";
