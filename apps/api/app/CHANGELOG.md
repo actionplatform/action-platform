@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.126.0 — 2026-12-19
+
+### Features
+- **api:** close idle agent sessions as done after 10 minutes (#2439)
+
 ## v0.125.1 — 2026-12-19
 
 ## v0.125.0 — 2026-12-19
