@@ -12,6 +12,7 @@ dependencies = [
   "rich",
   "pydantic",
   "typing-extensions",
+  "click>=8.2",
   "typer",
   "jinja2",
   "python-ulid (>=3.0)",
