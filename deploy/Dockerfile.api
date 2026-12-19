@@ -34,10 +34,9 @@ RUN mkdir /out && cd apps/api \
  && extras="--extras plugins" && [ "$PLUGINS" != none ] || extras="" \
  && poetry export --only main $extras -f requirements.txt -o /tmp/requirements.txt \
  && grep -Ev "^(-e )?(action-platform|file://)" /tmp/requirements.txt > /out/requirements.txt \
- && : > /out/install-args \
  && if [ "$PLUGINS" != all ] && [ "$PLUGINS" != none ]; then \
       python /tmp/plugin_requirements.py "$PLUGINS" /out/requirements.txt /tmp/requirements.subset.txt \
-      && mv /tmp/requirements.subset.txt /out/requirements.txt && echo "--no-deps" > /out/install-args; \
+      && mv /tmp/requirements.subset.txt /out/requirements.txt; \
     fi
 
 FROM system AS toolchain
@@ -103,7 +102,7 @@ ENV PATH=/opt/java/openjdk/bin:/usr/local/go/bin:/home/app/go/bin:/usr/local/car
 FROM system AS api-app
 
 COPY --from=requirements /out /tmp/requirements
-RUN pip install --no-cache-dir --require-hashes $(cat /tmp/requirements/install-args) -r /tmp/requirements/requirements.txt
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements/requirements.txt
 WORKDIR /src
 COPY pyproject.toml poetry.lock README.md LICENSE ./
 COPY action_platform ./action_platform
@@ -115,7 +114,7 @@ WORKDIR /srv
 FROM toolchain AS worker-app
 
 COPY --from=requirements /out /tmp/requirements
-RUN pip install --no-cache-dir --require-hashes $(cat /tmp/requirements/install-args) -r /tmp/requirements/requirements.txt
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements/requirements.txt
 WORKDIR /src
 COPY pyproject.toml poetry.lock README.md LICENSE ./
 COPY action_platform ./action_platform
