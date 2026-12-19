@@ -218,7 +218,11 @@ def events(
 
 def record(
     session: str = SESSION,
-    kind: str = typer.Option(..., "--kind", help="ci_run, test_result or note"),
+    kind: str = typer.Option(
+        ...,
+        "--kind",
+        help="ci_run, test_result, note, milestone, review, decision or blocker",
+    ),
     title: str = typer.Option(..., "--title", help="One line"),
     status: str | None = typer.Option(
         None, "--status", help="Such as passed or failed"
@@ -227,7 +231,7 @@ def record(
     url: str | None = typer.Option(None, "--url", help="A link to the run or result"),
     app_: str | None = APP,
 ) -> None:
-    """Record a CI run, a test result or a decision note on an open session."""
+    """Record a CI run, a test result, a note, a milestone, a review, a decision or a blocker on an open session."""
     remote, project_id, app_id, org = _target(app_)
     body = {
         k: v

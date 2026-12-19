@@ -100,7 +100,7 @@ action-platform agent-sessions create --provider claude-code --title T [--model 
 action-platform agent-sessions update <session> [--status running|waiting] [--title T] [--issue n] [--branch b] [--app]
 action-platform agent-sessions close <session> [--status done|cancelled|failed] [--summary md | --file s.md] [--app]   # only its person or a maintainer
 action-platform agent-sessions events <session> [--app] [--json]                            # the session's timeline, oldest first
-action-platform agent-sessions record <session> --kind ci_run|test_result|note --title T [--status s] [--detail md] [--url u] [--app]
+action-platform agent-sessions record <session> --kind ci_run|test_result|note|milestone|review|decision|blocker --title T [--status s] [--detail md] [--url u] [--app]
 action-platform agent-sessions hook start [--app]   # for the agent's SessionStart hook: opens a claude-code session from the branch; silent, exits 0 on any failure
 action-platform agent-sessions hook stop [--status done|cancelled|failed]   # for the SessionEnd hook: closes it
 action-platform agent-sessions hook install|uninstall|status   # add or remove the two hooks in Claude Code's user settings.json; install also undoes an earlier opt-out, uninstall also stops the automatic install, as does AP_NO_AGENT_HOOKS=1; status shows settings path, installed, plugin and opted out

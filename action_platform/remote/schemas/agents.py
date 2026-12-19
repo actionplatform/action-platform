@@ -28,7 +28,7 @@ class AgentSession(Open):
 
 
 class AgentSessionEvent(Open):
-    """`kind` is branch_created, commit, push, pull_request_opened, pull_request_merged, issue_created, ci_run, test_result or note."""
+    """`kind` is branch_created, commit, push, pull_request_opened, pull_request_merged, issue_created, ci_run, test_result, note, milestone, review, decision or blocker; other values read as they are."""
 
     id: str
     session_id: str

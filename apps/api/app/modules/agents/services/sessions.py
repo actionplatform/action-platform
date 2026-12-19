@@ -16,7 +16,15 @@ OPEN = ("running", "waiting")
 CLOSED = ("done", "cancelled", "failed")
 STATUSES = (*OPEN, *CLOSED)
 MAX_LIMIT = 100
-RECORDED = ("ci_run", "test_result", "note")
+RECORDED = (
+    "ci_run",
+    "test_result",
+    "note",
+    "milestone",
+    "review",
+    "decision",
+    "blocker",
+)
 FLOW = (
     "branch_created",
     "commit",

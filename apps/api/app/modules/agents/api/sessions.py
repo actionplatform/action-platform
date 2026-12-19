@@ -213,7 +213,7 @@ def record_agent_session_event(
     writes: ProjectDirectoryDep,
     service: SessionsDep,
 ) -> EventView:
-    """Record a CI run, a test result or a decision note on an open session; 409 once closed."""
+    """Record a CI run, a test result, a note, a milestone, a review, a decision or a blocker on an open session; 409 once closed."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     row = service.get(app.id, session_id)

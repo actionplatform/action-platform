@@ -42,6 +42,18 @@ describe("SessionTimeline", () => {
     expect(container.querySelectorAll("li > span.border-dotted")).toHaveLength(2);
   });
 
+  it("labels milestones, reviews, decisions and blockers", () => {
+    render(
+      <SessionTimeline
+        events={["milestone", "review", "decision", "blocker"].map((kind) => event(kind, { kind }))}
+      />,
+    );
+
+    for (const label of ["Milestone", "Review", "Decision", "Blocker"]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
+
   it("falls back for unknown kinds and expands long details inline", () => {
     const detail = "line\n".repeat(6);
     render(<SessionTimeline events={[event("1", { kind: "brand_new_kind", detail })]} />);

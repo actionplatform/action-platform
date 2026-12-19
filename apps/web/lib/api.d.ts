@@ -6498,7 +6498,7 @@ export interface components {
             };
         };
         EventRequest: {
-            kind: "ci_run" | "test_result" | "note";
+            kind: "ci_run" | "test_result" | "note" | "milestone" | "review" | "decision" | "blocker";
             title: string;
             status?: string | null;
             detail?: string | null;

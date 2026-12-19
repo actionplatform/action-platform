@@ -104,9 +104,11 @@ class SessionView(BaseModel):
 
 
 class EventRequest(BaseModel):
-    """What a client records on its own: a CI run it follows, a test result, a decision note; `status` such as `passed` or `failed`."""
+    """What a client records on its own: a CI run it follows, a test result, a note, a milestone, a review, a decision or a blocker; `status` such as `passed` or `failed`."""
 
-    kind: Literal["ci_run", "test_result", "note"]
+    kind: Literal[
+        "ci_run", "test_result", "note", "milestone", "review", "decision", "blocker"
+    ]
     title: Title
     status: (
         Annotated[

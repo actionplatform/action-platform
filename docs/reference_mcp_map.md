@@ -213,7 +213,7 @@ Issues, branches, commits, pull requests, merge, branch protection, the agent se
 | `agent_sessions_get` | One agent session, with its summary once closed. | no |  |
 | `agent_sessions_limit` | Change who sees the project's agent sessions. Needs project.manage (maintainer or higher). | yes | `project.manage` |
 | `agent_sessions_list` | The agent sessions on an app, newest first: who runs which agent, on which issue and branch, and how each ended. Read the open ones before starting work so t... | no |  |
-| `agent_sessions_record` | Record a CI run, a test result or a decision note on an open session. Needs app.flow; only the person who opened it, or a maintainer, records on it. | yes | `app.flow` |
+| `agent_sessions_record` | Record a CI run, a test result, a note, a milestone, a review, a decision or a blocker on an open session. Needs app.flow; only the person who opened it, or... | yes | `app.flow` |
 | `agent_sessions_update` | Change an open session: its status, title, issue or branch; what is not given stays. Needs app.flow; only the person who opened it, or a maintainer, changes it. | yes | `app.flow` |
 | `agent_sessions_visibility` | Who sees the agent sessions of the app's project: `project` (everyone who sees it), `maintainers` (only project.manage) or `owner` (the person who opened eac... | no |  |
 | `branches_audit` | Check a branch and its commits against git-flow and Conventional Commits. Without `project` it audits the platform's clone of the app, which holds only what... | no |  |
