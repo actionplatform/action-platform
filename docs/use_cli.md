@@ -1,7 +1,5 @@
 # CLI
 
-`logs`, `traces` and `alerts` are read by the platform from what the app's deploy target resolves for the scope; nothing about where they come from is configured or shown. An app with nothing to read them answers `no observability source for this app` and exits non-zero. The platform caps every read at a day back and 500 items per target.
-
 ```bash
 pipx install action-platform   # library + CLI + MCP server
 ```
@@ -61,7 +59,7 @@ AP_PROFILE=abc action-platform whoami
 └── xpto/
 ```
 
-Names take letters, digits, `-` and `_`; `plugins`, `workspaces` and `hooks` are taken. Set `AP_PROFILE` in the MCP server's environment to give an agent session one profile.
+Names start with a letter or digit and take letters, digits, `-` and `_`; `plugins`, `workspaces` and `hooks` are taken. Set `AP_PROFILE` in the MCP server's environment to give an agent session one profile.
 
 ## Project
 
@@ -80,10 +78,13 @@ action-platform install [--type web] [--language python|none] [--ci github|gitla
                                                   # AGENTS.md, .code_quality/, CI files (none with --ci none), hooks — never overwrites; --dry-run plans only
 action-platform cloud set aws/lambda              # add or switch the deploy target
 action-platform services add postgres --provider aws-rds
-action-platform apps list [--organization id|slug] [--ci] [--json]   # on the hosted platform: the apps you reach, id, name and project; --ci adds each app's CI kind from the same request (`-` when it has none)
+action-platform apps list [--organization id|slug] [--ci] [--archived exclude|include|only] [--json]   # on the hosted platform: the apps you reach, id, name and project; --ci adds each app's CI kind from the same request (`-` when it has none); archived apps are left out unless --archived says otherwise
 action-platform apps get [id]                     # on the hosted platform: platform.toml, branch, latest tag and whether the clone is clean; the id defaults to this checkout's app
 action-platform apps move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
+action-platform apps sync [id] [--reset]           # on the hosted platform: pull the clone up to date; --reset drops the pending edits and reads platform.toml again from the repository
+action-platform apps archive <id> [--reactivate]   # on the hosted platform: archive the app, or bring it back; its history stays
 action-platform apps remove <id> [--yes]           # on the hosted platform: remove the app and drop the platform's clone; a dry run without --yes, the repository on the code host stays
+action-platform projects archive <project> [--reactivate]   # on the hosted platform: archive the project with every app in it, or bring it back
 action-platform context list [--app id|name | --project id|slug] [--tag t] [--json]   # on the hosted platform: the Markdown notes kept on the app (default: this checkout's) or the project, last changed first
 action-platform context search <text> [--app | --project] [--tag t] [--json]          # the notes whose title or body contains the text, any case
 action-platform context get <entry> [--app | --project] [--json]                      # one note with its Markdown body
@@ -93,7 +94,7 @@ action-platform context proposals [--app] [--json]                              
 action-platform context save <entry> [--title T] [--body md | --file note.md] [--tag t ...] [--app]   # save a proposal into the context, with edits; needs app.configure
 action-platform context discard <entry> [--app]                                  # drop a proposal
 action-platform context delete <entry> [--yes] [--app | --project]                    # a dry run without --yes; needs the maintainer role or higher
-action-platform agent-sessions list [--app id|name] [--status open|closed|running|waiting|done|cancelled|failed] [--actor me|id] [--json]   # the app's agent sessions, newest first
+action-platform agent-sessions list [--app id|name] [--status open|closed|running|waiting|done|cancelled|failed] [--actor me|id] [--limit n] [--json]   # the app's agent sessions, newest first
 action-platform agent-sessions get <session> [--app] [--json]                                # one session, with its summary once closed
 action-platform agent-sessions create --provider claude-code --title T [--model m] [--issue n] [--branch b] [--app]   # opens a running session as you; needs app.flow
 action-platform agent-sessions update <session> [--status running|waiting] [--title T] [--issue n] [--branch b] [--app]
@@ -102,11 +103,13 @@ action-platform agent-sessions events <session> [--app] [--json]                
 action-platform agent-sessions record <session> --kind ci_run|test_result|note --title T [--status s] [--detail md] [--url u] [--app]
 action-platform agent-sessions hook start [--app]   # for the agent's SessionStart hook: opens a claude-code session from the branch; silent, exits 0 on any failure
 action-platform agent-sessions hook stop [--status done|cancelled|failed]   # for the SessionEnd hook: closes it
-action-platform agent-sessions hook install|uninstall|status   # add or remove the two hooks in ~/.claude/settings.json; uninstall also stops the automatic install
+action-platform agent-sessions hook install|uninstall|status   # add or remove the two hooks in Claude Code's user settings.json; install also undoes an earlier opt-out, uninstall also stops the automatic install; status shows settings path, installed, plugin and opted out
 action-platform agent-sessions visibility [--set project|maintainers|owner] [--app] [--json]   # who sees the project's agent sessions; --set needs project.manage
 action-platform events follow [--after id] [--kind session|pull_request|ci_run|deployment|approval] [--organization o] [--json]   # the organization's event stream as it arrives, reconnecting from the last id
 action-platform events poll [--after id] [--wait s] [--kind k] [--organization o] [--json]   # one bounded read; prints the next --after
 ```
+
+The CLI adds the `SessionStart` and `SessionEnd` hooks to Claude Code's user `settings.json` by itself, once per CLI version, for a logged-in user whose `~/.claude` (or `CLAUDE_CONFIG_DIR`) exists and who has not installed the Claude plugin (which brings the hooks); it says so on stderr and keeps the previous file as `settings.json.ap-backup`. `AP_NO_AGENT_HOOKS=1` or `agent-sessions hook uninstall` turns this off; `hook install` turns it on again. The hook commands never fail the agent: they exit `0` on any error.
 
 `init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.
 
@@ -275,6 +278,7 @@ action-platform deployments logs [id] [--follow] [--app id|name]   # what the pl
 action-platform deployments wait [id] [--timeout seconds] [--app id|name]   # waits until the deployment finishes; exit 1 when it failed or was canceled, or still runs after --timeout (default 900)
 action-platform deployments create | rollback | destroy | readiness   # see Release & deploy
 action-platform deployments record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
+action-platform deployments migrate <target> --scope s [--migrate] [--app id|name]   # on the hosted platform, aws/lambda and aws/amplify targets: move a scope's AWS resources to the app's own prefix without the project; a plan unless --migrate, which deploys under the new name, checks it and only then deletes the old resources
 action-platform diagnose [--target name] [--stage|--scope name] [--app id|name]
 action-platform scopes [list] [--app id|name]            # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy; with --app, the platform's scopes of that app
 action-platform scopes get <name> [--app id|name]         # one scope as JSON, from platform.toml or, with --app, the platform
@@ -288,6 +292,8 @@ action-platform traces list --scope prod [--app id|name] [--since 60] [--limit 1
 action-platform alerts list --scope prod [--app id|name] [--limit 100]   # the app's alerts: name, state, since when, why
 action-platform metrics query cpu|memory|requests|errors|latency --scope prod [--app id|name] [--since 1h]   # the app's metric in the scope, one series per target, JSON; --since is 90, 90m, 24h or 1d (at most a day)
 ```
+
+`logs`, `traces` and `alerts` are read by the platform from what the app's deploy target resolves for the scope; nothing about where they come from is configured or shown. An app with nothing to read them answers `no observability source for this app` and exits non-zero. The platform caps every read at a day back and 500 items per target.
 
 `insights [overview|delivery|risk] [--period 7|30|90]` still works as a hidden, deprecated name of `metrics delivery`, with its old arguments and a notice on stderr.
 
@@ -314,7 +320,7 @@ action-platform pipelines queue [--app id|name]               # what waits in th
 
 The CI server (GitHub Actions, GitLab CI, Jenkins) is the one the platform resolves from the app: there is no `--kind` or provider to choose. The verbs mean: `runs` lists runs, `get` reads one run, `run` starts the pipeline, `logs` reads a run's log (`--follow` tails it until the run ends) and `queue` reads the queue. `--app` defaults to this repository's project name. `--status` takes `failed` or `succeeded` (the CI's own words, such as `failure`, also work) and `run` starts whatever the pipeline does, tests or a deploy, so it is a dry run until `--yes`.
 
-When the CLI is not logged in, `runs`, `get`, `logs` and `queue` read the CI server a plugin brings (Jenkins) on this machine instead, with `--pipeline` naming the pipeline and `logs` and `get` the run number. The server is the only one installed, or the only one with settings (`AP_<KIND>_URL`); with several installed and none set, the command names the variables it lacks. `list`, `run` and `checks` need the platform. `pipelines cancel` and `pipelines retry` are declared but not available yet: nothing in the platform or in a CI runner can do them.
+When the CLI is not logged in, `runs`, `get`, `logs` and `queue` read the CI server a plugin brings (Jenkins) on this machine instead, with `--pipeline` naming the pipeline and `logs` and `get` the run number. The server is the only one installed, or the only one with settings (`AP_<KIND>_URL`); with several installed and none set, the command names the variables it lacks. `list`, `run` and `checks` need the platform. `pipelines cancel` and `pipelines retry` need the platform too, and act only on a CI that supports them (GitHub Actions, GitLab CI).
 
 `ci` still works as a hidden, deprecated name of `pipelines` for one more minor release, with every old subcommand and flag (`ci runs`, `ci run`, `ci log`, `ci queue`, `ci pipelines`, `ci checks`, `ci run-log`, and `--kind` and `--app`) and a notice on stderr. `ci checks` is now `pipelines checks`.
 
@@ -327,7 +333,9 @@ On GitHub Actions a run's log is its failed jobs (every job when none failed); `
 action-platform host protection status <app-id> [--refresh]   # what the app's code host enforces of git-flow, rule by rule
 action-platform host protection apply <app-id> [--enforce|--no-enforce]   # apply the rules now; --enforce keeps them (reapplied on drift)
 action-platform host protection default [--enforce|--no-enforce] [--organization o]   # read the organization's default, or set it (org.manage); on queues the sweep that applies the rules; also `protection default`
-action-platform host settings branch-protection | repo-settings [--repo <name>]   # read-only checks of the GitHub organization's repositories, on the logged-in platform
+action-platform host settings branch-protection | repo-settings [--repo <name>] [--organization o] [--host kind]   # read-only checks of the organization's repositories on its code host, on the logged-in platform
+action-platform host settings set [--delete-branch-on-merge|--keep-branch-on-merge] [--allow-auto-merge|--no-auto-merge] [--repo <name>] [--apply]   # the repository settings git-flow expects; a dry run unless --apply
+action-platform host settings default | set-default [--delete-branch-on-merge|--keep-branch-on-merge] [--allow-auto-merge|--no-auto-merge] [--organization o]   # read the organization's default for those settings, or set it
 ```
 
 ## Organization
@@ -425,6 +433,9 @@ The old `logs <job-id>` alias is gone: `logs` is the resource that reads an app'
 | `AP_PROFILE` | the CLI's credentials and plugin settings under `~/.action-platform/<profile>` (same as `--profile`) |
 | `AP_SERVER`, `AP_TOKEN` | use this platform and token instead of the credentials file |
 | `AP_GIT_AUTHOR_NAME`, `AP_GIT_AUTHOR_EMAIL` | identity for commits when the request carries none (default `Action Platform <cloud@actionplatform.io>`) |
+| `AP_SCOPE` | the token's scope shown by `whoami` when `AP_SERVER` and `AP_TOKEN` are used (display only) |
+| `AP_SESSION_ID` | the [agent session](concept_agent_sessions.md) `branches push`, `branches issue` and `pull-requests merge` join; same as `--session` |
+| `AP_NO_AGENT_HOOKS` | `1` stops the CLI from adding the agent session hooks to Claude Code's settings |
 | `AP_SENTRY_DSN` | error reporting, see [observability](concept_observability.md) |
 
 ## Tokens and scopes

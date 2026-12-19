@@ -1,6 +1,6 @@
 # The web app
 
-Everything the CLI does, from a browser, for a team. The web app is a client of the API: every page reads through it, every action goes through it, and the API decides what you may do. One section per screen, in the order of the sidebar.
+Everything the CLI does, from a browser, for a team. The web app is a client of the API: every page reads through it, every action goes through it, and the API decides what you may do. One section per screen, grouped like the sidebar: Workspace (Dashboard, Projects, Live, Templates, Registry), Governance (Approvals, Policies, Calendar) and Organization (Team, Connect, Settings). On a phone a bottom bar replaces the sidebar and follows where you are: inside an app its Overview, Releases, Deployments and Pipelines; inside a project Overview, Apps, Settings (with `project.manage`) and Team; elsewhere Organization, Projects, Dashboard, Live, Templates and Registry. Forms keep their main buttons in a bar pinned to the bottom of the screen.
 
 Every confirmation is an in-app dialog; the UI is monochrome, and colour appears only on status badges.
 
@@ -88,17 +88,17 @@ The home of an organization: four counters — apps, deployments today (and how 
 Lead time, its stages and the pull requests with review come from the review data each sync reads from the code host (GitHub, GitLab, Bitbucket): when each pull request's first commit was written, when someone other than its author first reviewed it and whether anyone approved it. Until a pull request merged in the period has been read, those figures say *Collecting since* and the date the platform started collecting, never a number.
 ## Projects
 
-The organization's projects: search, sort, **Import** ([Import](#import)) and **New project**. A card shows the project's apps and team, with a menu to open the project, assign a team, move its apps or delete it; the list holds only the projects you can see. **New project** picks the team that owns it: an owner or admin picks any team or none, a member only a team they maintain. A member in no team sees *You are not in a team yet* instead of the list. A project being torn down on the cloud says *Tearing down* until it is gone.
+The organization's projects: search, sort, **Import** ([Import](#import)) and **New project**. A card shows the project's apps and team, with a menu to open the project, assign a team, move its apps, archive or reactivate it, or delete it; the list holds only the projects you can see. **New project** picks the team that owns it: an owner or admin picks any team or none, a member only a team they maintain. A member in no team sees *You are not in a team yet* instead of the list. A project being torn down on the cloud says *Tearing down* until it is gone.
 
 ### The project page
 
-Tabs: **Apps**, **Security**, and the [Dashboard](#dashboard)'s **Overview**, **Delivery** and **Risk** over this project alone (`/projects/<id>/insights?tab=risk&period=30`).
+Tabs: **Apps**, **Security**, **Context** (the project's Markdown notes: the entries agents and people keep about the project, with search and tags, as on an app's [Context](#context) tab) and the [Dashboard](#dashboard)'s **Overview**, **Delivery** and **Risk** over this project alone (`/projects/<id>/insights?tab=risk&period=30`).
 
 *Owned by team X* names the team that owns the project; a project with no team tells an owner or admin to assign one. A table of the project's apps: name, type, language, branch, version and repository, with a remove action per row for who may manage the project. Buttons follow your permissions on this project, which come from your role in its team. The header has **Adoption**, which opens the install pull requests for many apps at once ([Adoption](#adoption)), **Settings** and **New app**, which opens the wizard; the New app page also takes a git URL under *Add an existing repository*.
 
 **Move apps…** in a card's menu shows when the project has apps, you may manage it and at least one other project you manage exists. The dialog, *Move apps out of <project>*, lists the project's apps as checkboxes and a **Target project** select; **Move app** (**Move N apps** for several) moves them all or none ([Moving an app](#moving-an-app)), shows a refusal in the dialog and refreshes the list.
 
-**Settings** (`project.manage`) has two panels: **Team**, with **Assign to team**, and **Danger zone**, with **Delete project** ([Deleting](#deleting)).
+**Settings** (`project.manage`) has the **Owning team** panel (**Assign to team** or **Change team**), the project's **Live** sharing ([Live](#live)) and **Agent sessions** visibility ([Sessions](#sessions) of the app page) panels, and **Danger zone**, with **Delete project** ([Deleting](#deleting)). A project's menu on the list also archives it with every app inside, or reactivates it; the list filters **Active and archived** and **Archived**. An archived app or project leaves the dashboard figures, security counts, scans, scheduled jobs and CI-driven actions; its history stays.
 
 ### Creating an app
 
@@ -130,6 +130,16 @@ A git URL. With a `platform.toml` the app is registered as it is. Without one, t
 
 Each app runs on its own: one that fails — archived, no permission to push, a language the platform cannot detect, a `chore/platform` branch that already exists with no install pull request — is reported with the reason and the others go on. Running it again opens nothing twice: an app whose base branch has `platform.toml` is *installed*, one with its install pull request still open is skipped. An installed app sits under **Already on the platform** with the type, language and CI its `platform.toml` declares; select it to change them: a setting that differs makes its plan a *settings change*, listing each change (old → new) and the CI and quality files the new settings add, and its pull request commits `chore(platform): update the platform settings`, rewriting only those keys of `[project]` and never overwriting a file. An install pull request the code host reports merged reads as *installed* once the app's activity is imported; a closed one reads as *no platform.toml* again (*installed*, for a settings pull request). Any member sees the list; previewing and opening pull requests need `project.manage`.
 
+## Live
+
+What Action Studio does on your team's machines, as it happens: **Tasks**, **Routines** and **Machines**, with a project picker when you reach several. A badge shows whether the page follows the live stream or polls. Studio publishes with `action-platform live push` ([CLI](use_cli.md#live)); nothing here starts a task.
+
+- **Tasks**: a list filtered **All**, **Running**, **Done** or **Failed**, and the selected task beside it with its stages, its **steps** and its log. A step is one action the agent plans or takes — its title, status (*Pending*, *Needs approval*, *Running*, *Done*, *Failed*, *Refused*), its effect (*Read*, *Local*, *External reversible*; an irreversible external one is marked) and, expanded, its tool, output, error and log lines. Steps change as the task runs.
+- **Routines**: the scheduled autonomous tasks, created and edited in Studio, with the runs of each.
+- **Machines**: the computers running Studio with Live on; a routine only runs while its machine is online.
+
+A project shares its Live activity only when it is switched on in the project's **Settings**, with who sees it (the person who published, the team, the project or the whole organization) and how much (status only, or the log lines too). With sharing off the pages say that nothing is shared and, for `project.manage`, link to the setting. The rules are under [Live visibility](use_api.md#live-visibility).
+
 ## Registry
 
 The Registry page lists the skills, plugins and assets the organization publishes ([the hub](concept_hub.md)). Tabs split them by kind with a count each; the toolbar filters by scope and target, searches by text and sorts. A card shows the item, its newest version, its quality score and the targets it declares.
@@ -138,7 +148,7 @@ An item opens to its versions, each with its score, size and whether it was yank
 
 ## The app page
 
-The header carries the name, the branch, **Last synced** and **Sync** (or **Push to remote** while there is none). Tabs: Overview, Releases, Scopes, Deployments, Pipelines, Services, Activity, Settings — the path of a change, from its branch to where it runs. The old CI address redirects to Pipelines.
+The header carries the name, the branch, **Last synced** and **Sync** (or **Push to remote** while there is none). Tabs: Overview, Releases, Scopes, Deployments, Pipelines, Services, Sessions, Context, Settings — the path of a change, from its branch to where it runs. The old CI address redirects to Pipelines and the old Activity address to Overview. The header's **More actions** menu moves the app to another project, archives or reactivates it (`project.manage`) and opens its repository.
 
 ### Overview
 
@@ -201,9 +211,13 @@ Settings → AI → **Fix with AI mode** decides how it runs:
 
 The dialog shows the run's timeline — Analyzing → PR #N opened (Working on PR #N when it runs on an existing one) → CI running → Attempt N → Ready for review / Failed / Unverified — follows the agent's log live and has **Stop** (a run waiting on CI ends at once, its draft kept). Starting again on the same finding or run while one is active opens that run. **Transcript** opens `…/apps/<app>/ai-fix/<job>`: the mode, model, branch, issue, timeline, turns and tokens, and every model turn and tool call with secrets masked. The platform never merges or deploys what it opens, and the tokens count against the organization's monthly AI limit.
 
-### Activity
+### Sessions
 
-What happened to the app, newest first, the same events as the organization's [activity](#dashboard) for this app alone. Nothing is opened or started from here. Filters: **All**, **Releases** and **Deployments** (the latest fifty events of the kind), and **Branch protection**: the rules applied on the code host, a drift put back by the hourly check (what differed and, when the host says, who changed it) or a refusal with its reason. Under **All**, a move between projects reads *Moved from X to Y* with who moved it. CI runs are on [Pipelines](#pipelines); the page links there.
+The coding agents registered on the app, as [agent sessions](concept_agent_sessions.md): a list on the left (open ones first), the selected session on the right with its status, provider, model, issue, branch, summary and a timeline of what it recorded — branches, commits, pull requests, CI runs, test results and notes — kept live while the session runs. Notes the session proposed from its closing summary show above its timeline, each with **Review** (edit, then save into the context) and **Discard**. The project's **Settings** panel decides who sees the sessions: everyone who sees the project, its maintainers, or the person who opened each one plus maintainers. Sessions are opened by the CLI hooks and the MCP tools (`action-platform agent-sessions`), not from this page.
+
+### Context
+
+The Markdown notes kept on the app — what a person or an agent should know before touching it. Search by text, filter by tag, open, create, edit and delete an entry (a body is at most 8 KB; tags are up to ten lowercase words). Entries are in the briefs the platform hands to coding agents under *Team context*. Reading takes access to the app; creating and editing take `app.configure`, deleting also the maintainer role. Notes proposed by agent sessions wait in **Proposed entries** above the list until someone reviews and saves them or discards them.
 
 ### Settings
 
@@ -234,7 +248,7 @@ The tabs take `secrets.view` (a viewer does not see them); **New secret**, **Upd
 
 **Move to project…** in the app header's **More actions** (…) menu moves the app into another project of the same organization. It shows with `project.manage` on the app's project when at least one other project qualifies: the organization's other projects where you have `project.manage`, not being torn down. The dialog, *Move <app> to another project*, has a **Target project** select; **Move app** stays disabled until one is picked, says *Moving…* while it runs, shows the platform's refusal in the dialog, and on success opens the app under its new project (`/projects/<target>/apps/<app>`).
 
-Only the project changes: the app keeps its id, registry id, scopes, deployments, releases, readiness, jobs and logs, vulnerability scans, CI link, code host, protection, adoption state and pending edits. Nothing is cloned and `platform.toml` is not checked. It needs `project.manage` on both projects — an owner or admin anywhere, a maintainer only between projects owned by teams they maintain — and both in one organization. The move shows in the app's [Activity](#activity) (*Moved from X to Y*, with who moved it). The app follows the target project's team: whoever cannot see that project no longer sees the app.
+Only the project changes: the app keeps its id, registry id, scopes, deployments, releases, readiness, jobs and logs, vulnerability scans, CI link, code host, protection, adoption state and pending edits. Nothing is cloned and `platform.toml` is not checked. It needs `project.manage` on both projects — an owner or admin anywhere, a maintainer only between projects owned by teams they maintain — and both in one organization. The move shows in the app's activity (`GET …/activity`: *Moved from X to Y*, with who moved it). The app follows the target project's team: whoever cannot see that project no longer sees the app.
 
 ### Deleting
 
@@ -304,7 +318,7 @@ Four pages — on a phone, four tabs: Members, Teams, Access, Sessions.
 
 ### Teams
 
-Members (organization members only) and the projects the team owns that you can see; a project belongs to at most one team, assigned here or from the project card. A member's permissions on a project are their role in the team that owns it; a project outside their teams, or with no team, does not exist for a member (404 on every surface) — owners and admins see every project. Deleting a team leaves its projects without one, so only owners and admins see them until one is assigned. Each member of a team holds a team role (`maintainer`, `deployer`, `developer` or `viewer`); the team page lists each member with a role select that owners, admins and the team's maintainers can change (`team.manage`), as they can add and remove members (also `PUT /api/v1/teams/{id}/members/{user}` or the MCP tool `set_team_member_role`); creating, renaming and deleting teams is `org.manage`.
+Members (organization members only) and the projects the team owns that you can see; a project belongs to at most one team, assigned here or from the project card. A member's permissions on a project are their role in the team that owns it; a project outside their teams, or with no team, does not exist for a member (404 on every surface) — owners and admins see every project. Deleting a team leaves its projects without one, so only owners and admins see them until one is assigned. Each member of a team holds a team role (`maintainer`, `deployer`, `developer` or `viewer`); the team page lists each member with a role select that owners, admins and the team's maintainers can change (`team.manage`), as they can add and remove members (also `PUT /api/v1/teams/{id}/members/{user}` or the MCP tool `teams_members_update`); creating, renaming and deleting teams is `org.manage`.
 
 ### Members
 
@@ -374,7 +388,7 @@ Saving checks the connection; **Test** checks it again. The card shows each step
 
 ## Settings
 
-Two tabs: **General** and **Git rules**.
+Three tabs, **General**, **Git rules** and **AI**, plus **Status** for owners; `settings.manage` opens the page.
 
 ### General
 
@@ -387,6 +401,10 @@ Name and email the platform commits with on its clone (releases, configuration),
 **Leave organization**, for every member: the button asks for a confirmation in place, then takes you out of the organization and its teams and opens the projects of your next organization, or the page to create one when none is left. The last owner cannot leave (the button is disabled and says so); make someone else an owner first.
 
 At the bottom of Settings → General, an **owner** can delete the organization: type its slug, choose whether the repositories on the code hosts go too and whether the deploy stacks are torn down first (a job on the worker; the organization leaves when every stack is gone), confirm. Projects, apps, members, teams, invitations, connected hosts, CI servers, template sources, plugin options, tokens and history go with it; sessions pointing at it move to your next organization. `DELETE /api/v1/organizations/{id}?confirm=<slug>&repositories&cloud` is the API.
+
+### AI
+
+Whether the organization's AI is on, the provider and model, the monthly token limit and this month's use, the API key (kept sealed; only a hint is shown) and the **Fix with AI mode** — **CI** or **Sandbox** — with the sandbox's status ([Fix with AI](#fix-with-ai)). It also serves the app pages' release notes and install suggestions (`apps_suggest`). `settings.manage` changes it; every member reads whether it is on.
 
 ### Git rules
 
@@ -414,7 +432,7 @@ The approval page (`/device`) names the client, shows the code to compare with t
 
 `/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance`, `/admin?tab=instance` → `/settings?tab=status` · `/admin`, `/plugins` → `/connect/git` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud` → `/connect/cloud` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
 
-Inside an app: `…/settings/ci` and `…/ci/connect` → `…/settings?tab=ci` · `…/settings/scopes`, `…/settings/scopes/new`, `…/settings/scopes/<name>` → `…/scopes/…` · `…/settings/configuration` and `…/configuration` → `…/settings?tab=general` · `…/activity/new` → `…/pull-requests/new`.
+Inside an app: `…/settings/ci` and `…/ci/connect` → `…/settings?tab=ci` · `…/settings/scopes`, `…/settings/scopes/new`, `…/settings/scopes/<name>` → `…/scopes/…` · `…/settings/configuration` and `…/configuration` → `…/settings?tab=deploy` · `…/activity` → the app's Overview · `…/activity/new` → `…/pull-requests/new`.
 
 ## Hardening
 
