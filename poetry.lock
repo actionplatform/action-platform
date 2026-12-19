@@ -4209,4 +4209,4 @@ sentry = ["sentry-sdk"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10.0"
-content-hash = "7e65ead00615809c36c2539da06e5c94716cbc3f039facbe36afb4fb6b3af022"
+content-hash = "761b12a7026681c2f1c9a4c0907865b5569af32e1a0199eea710061a00709a04"
