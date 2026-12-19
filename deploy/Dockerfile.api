@@ -95,7 +95,7 @@ ENV RUSTUP_HOME=/usr/local/rustup \
 
 RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export "uv>=0.8" \
       cargo-zigbuild==0.22.3 ziglang==0.13.0.post1 \
-      "ap-build @ git+https://github.com/actionplatform/images-base@v0.4.0" \
+      "ap-build @ git+https://github.com/actionplatform/images-base@v0.6.0" \
  && ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
  && ln -s /usr/share/maven/bin/mvn /usr/local/bin/mvn \
  && /usr/local/cargo/bin/rustup target add aarch64-unknown-linux-musl x86_64-unknown-linux-musl \
