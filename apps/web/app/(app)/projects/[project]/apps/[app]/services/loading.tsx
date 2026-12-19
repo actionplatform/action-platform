@@ -1,5 +1,5 @@
-import { SkeletonStage, TableSkeleton } from "@/components/ui/skeleton";
+import { ServiceSkeleton } from "@/features/services";
 
 export default function Loading() {
-  return <SkeletonStage><TableSkeleton rows={10} columns={5} /></SkeletonStage>;
+  return <ServiceSkeleton />;
 }

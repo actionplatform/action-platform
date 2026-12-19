@@ -1,8 +1,8 @@
 "use client";
 
-import { KeyRound, MoreHorizontal, Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { KeyRound, MoreHorizontal } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -23,11 +23,27 @@ const STATE_TONE = { active: "success", expired: "warning", revoked: "neutral" }
 export function TokensTable({ projectId, appId, tokens, scopes, canManage, apiUrl }: { projectId: string; appId: string; tokens: RuntimeTokenRow[]; scopes: string[]; canManage: boolean; apiUrl: string }) {
   const router = useRouter();
   const page = usePaged(tokens);
+  const params = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [issued, setIssued] = useState<RuntimeTokenIssuedRow | null>(null);
   const [revoking, setRevoking] = useState<RuntimeTokenRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const wanted = params.get("new") === "1";
+
+  useEffect(() => {
+    if (wanted && canManage && scopes.length > 0) setCreating(true);
+  }, [wanted, canManage, scopes.length]);
+
+  const closeCreate = () => {
+    setCreating(false);
+
+    if (!wanted) return;
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete("new");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
+  };
 
   return (
     <>
@@ -39,7 +55,6 @@ export function TokensTable({ projectId, appId, tokens, scopes, canManage, apiUr
         paging={page}
         rowKey={(t) => t.id}
         noun={["token", "tokens"]}
-        action={canManage ? <Button size="sm" onClick={() => setCreating(true)} disabled={scopes.length === 0} title={scopes.length === 0 ? "Create a scope first: a token is issued for one scope." : undefined}><Plus className="size-4" strokeWidth={1.75} aria-hidden="true" /> New token</Button> : undefined}
         empty={{ icon: KeyRound, title: "No runtime tokens", text: "Deploys get one on their own; issue one here for local development or another runtime." }}
         columns={[
           { key: "name", label: "Token", width: 26, render: (t) => <Cell><span className="block truncate font-medium">{t.name || t.prefix}</span><span className="block truncate font-mono text-[12px] text-secondary">{t.prefix}…</span></Cell> },
@@ -61,9 +76,9 @@ export function TokensTable({ projectId, appId, tokens, scopes, canManage, apiUr
           projectId={projectId}
           appId={appId}
           scopes={scopes}
-          onClose={() => setCreating(false)}
+          onClose={closeCreate}
           onIssued={(token) => {
-            setCreating(false);
+            closeCreate();
             setIssued(token);
             router.refresh();
           }}

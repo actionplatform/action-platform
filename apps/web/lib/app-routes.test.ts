@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { APP_REDIRECTS, CONNECT_REDIRECTS } from "./app-routes";
 
 function redirect(path: string): string | null {
-  for (const { source, destination } of APP_REDIRECTS) {
+  for (const { source, destination, has } of APP_REDIRECTS) {
+    if (has) continue;
+
     const names: string[] = [];
     const pattern = source.replace(/:(\w+)(\+)?/g, (_, name: string, plus?: string) => { names.push(name); return plus ? "(.+)" : "([^/]+)"; });
     const match = new RegExp(`^${pattern}$`).exec(path);
@@ -26,8 +28,17 @@ describe("app redirects", () => {
     expect(redirect("/projects/p1/apps/a1/activity/new")).toBe("/projects/p1/apps/a1/pull-requests/new");
   });
 
+  it("send the old Services tabs to their own pages", () => {
+    const to = (value: string) => APP_REDIRECTS.find((r) => r.has?.some((h) => h.key === "tab" && h.value === value))?.destination;
+
+    expect(to("secrets")).toBe("/projects/:project/apps/:app/services/secrets");
+    expect(to("tokens")).toBe("/projects/:project/apps/:app/services/secrets/runtime-tokens");
+    expect(to("log")).toBe("/projects/:project/apps/:app/services/secrets/access-log");
+    expect(APP_REDIRECTS.filter((r) => r.source.endsWith("/services")).every((r) => r.has?.length === 1 && r.permanent)).toBe(true);
+  });
+
   it("leave the tabs that stay where they are", () => {
-    for (const tab of ["", "/releases", "/scopes", "/scopes/new", "/deployments", "/settings", "/pull-requests/new"]) {
+    for (const tab of ["", "/releases", "/scopes", "/scopes/new", "/deployments", "/settings", "/pull-requests/new", "/services", "/services/secrets"]) {
       expect(redirect(`/projects/p1/apps/a1${tab}`)).toBeNull();
     }
   });

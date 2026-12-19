@@ -21,7 +21,7 @@ export function SecretForm({ projectId, appId, base, scopes, secret = null, canW
 }) {
   const router = useRouter();
   const editing = secret !== null;
-  const services = `${base}/services`;
+  const services = `${base}/services/secrets`;
   const [name, setName] = useState(secret?.name ?? "");
   const [value, setValue] = useState("");
   const [picked, setPicked] = useState<string[]>(() => secret?.scopes.map((s) => s.scope) ?? (scopes.length === 1 ? scopes : []));
@@ -70,7 +70,7 @@ export function SecretForm({ projectId, appId, base, scopes, secret = null, canW
         ) : refused.length > 0 ? (
           <div className="space-y-2">
             <RunAlert tone="danger" title="Saved, but the backend refused some scopes" summary={`${refused.join(", ")}: retry from the secret's menu.`} />
-            <Link href={services} className="text-[13px] text-secondary underline hover:text-foreground">Back to Services</Link>
+            <Link href={services} className="text-[13px] text-secondary underline hover:text-foreground">Back to Secrets</Link>
           </div>
         ) : undefined
       }

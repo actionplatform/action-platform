@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AppScopeMarker } from "@/components/layout/scope";
-import { AppErrorState, AppHeader, NotInstalledBanner } from "@/features/projects";
+import { AppContent, AppErrorState, AppHeader, AppHeaderSlot, NotInstalledBanner } from "@/features/projects";
 import { loadApp } from "@/features/projects/load";
 import { type Project, projectsOf } from "@/lib/projects";
 import { requireOrg } from "@/lib/session";
@@ -25,9 +25,9 @@ export default async function AppLayout({ params, children }: { params: Promise<
   return (
     <>
       <AppScopeMarker projectId={view.projectId} projectName={view.projectName} appId={view.appId} appName={view.name} />
-      <AppHeader view={view} moveTargets={moveTargets} />
+      <AppHeaderSlot projectId={view.projectId} appId={view.appId}><AppHeader view={view} moveTargets={moveTargets} /></AppHeaderSlot>
       {!view.installed && <NotInstalledBanner projectId={view.projectId} appId={view.appId} canInstall={!!view.can["project.manage"]} />}
-      <div className="mt-6">{children}</div>
+      <AppContent projectId={view.projectId} appId={view.appId}>{children}</AppContent>
     </>
   );
 }

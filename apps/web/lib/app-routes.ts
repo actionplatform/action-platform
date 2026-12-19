@@ -8,7 +8,11 @@ export function appPath(projectId: string, appId: string, tab: string): string {
 
 const APP = "/projects/:project/apps/:app";
 
-export const APP_REDIRECTS: { source: string; destination: string; permanent: boolean }[] = [
+type Redirect = { source: string; destination: string; permanent: boolean; has?: { type: "query"; key: string; value?: string }[] };
+
+const SERVICES_TAB = (value: string, destination: string): Redirect => ({ source: `${APP}/services`, has: [{ type: "query", key: "tab", value }], destination, permanent: true });
+
+export const APP_REDIRECTS: Redirect[] = [
   { source: `${APP}/settings/ci`, destination: `${APP}/settings?tab=ci`, permanent: true },
   { source: `${APP}/ci`, destination: `${APP}/pipelines`, permanent: true },
   { source: `${APP}/ci/connect`, destination: `${APP}/settings?tab=ci`, permanent: true },
@@ -18,9 +22,10 @@ export const APP_REDIRECTS: { source: string; destination: string; permanent: bo
   { source: `${APP}/configuration`, destination: `${APP}/settings?tab=deploy`, permanent: true },
   { source: `${APP}/activity`, destination: APP, permanent: true },
   { source: `${APP}/activity/new`, destination: `${APP}/pull-requests/new`, permanent: true },
+  SERVICES_TAB("secrets", `${APP}/services/secrets`),
+  SERVICES_TAB("tokens", `${APP}/services/secrets/runtime-tokens`),
+  SERVICES_TAB("log", `${APP}/services/secrets/access-log`),
 ];
-
-type Redirect = { source: string; destination: string; permanent: boolean; has?: { type: "query"; key: string; value?: string }[] };
 
 export const CONNECT_REDIRECTS: Redirect[] = [
   { source: "/connect/deploy", destination: "/connect/cloud", permanent: true },
