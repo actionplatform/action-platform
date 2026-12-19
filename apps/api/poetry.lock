@@ -310,20 +310,20 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apx-aws"
-version = "1.1.5"
+version = "1.4.0"
 description = "AWS for Action Platform: the aws/lambda and aws/amplify deploy targets and the aws-ssm secrets backend."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"plugins\""
 files = [
-    {file = "apx_aws-1.1.5-py3-none-any.whl", hash = "sha256:25d3844dd2caac805d9907839fbf480c5f90d28ab5901586e2b348407a96190c"},
-    {file = "apx_aws-1.1.5.tar.gz", hash = "sha256:25d521780862d8e0138b6a084287fe9a46bcfaa3873ed1118f0c832980a9698a"},
+    {file = "apx_aws-1.4.0-py3-none-any.whl", hash = "sha256:6d94cfcd933d960a4e7bcb38a9679a2520f28362a41bdc956eb48b10f0eeebde"},
+    {file = "apx_aws-1.4.0.tar.gz", hash = "sha256:39a11855b54ef7809b8b327e0b1e6c9e167557c62b19f19d10629def0e951f3c"},
 ]
 
 [package.dependencies]
 action-platform = ">=0.88.0"
-aws-sam-cli = ">=1.120"
+aws-sam-cli = ">=1.157"
 awscli = ">=1.34"
 boto3 = ">=1.34"
 pyyaml = ">=6"
@@ -333,15 +333,15 @@ dev = ["action-platform[mcp]", "import-linter (>=2)", "pytest (>=8)", "ruff (>=0
 
 [[package]]
 name = "apx-dokploy"
-version = "0.10.0"
+version = "0.11.0"
 description = "Dokploy for Action Platform: the dokploy deploy target (a Docker image the CI publishes, pulled by Dokploy), its overlay, readiness checks, and tools to read projects, applications and deployments."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"plugins\""
 files = [
-    {file = "apx_dokploy-0.10.0-py3-none-any.whl", hash = "sha256:d3dd752d762abbc4739a398af84cfc4b952685be4f0c04911a1b03d9b0e89c0d"},
-    {file = "apx_dokploy-0.10.0.tar.gz", hash = "sha256:69ccff50a1beb66c190837d9a8e77854355a668fb03b5cb54230415a56873e4c"},
+    {file = "apx_dokploy-0.11.0-py3-none-any.whl", hash = "sha256:d31a7c7e1ca0b4e1f295563125fa2be7f9fccba2e55bd1dc0d0b9b1886e3b0b8"},
+    {file = "apx_dokploy-0.11.0.tar.gz", hash = "sha256:9e75117c721fe309e877823c89416c4aca003747e4ce4357a673cce778589d13"},
 ]
 
 [package.dependencies]
@@ -4964,4 +4964,4 @@ plugins = ["apx-aws", "apx-dokploy", "apx-jenkins", "apx-sentry"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "6658e5e3b20c04719be64580dcce75a0408f96936343ef7fb57671b67cc46d94"
+content-hash = "4361139b822690c0ac3786b64bf50463219a460fc6eba341e4d7269142281890"
