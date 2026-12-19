@@ -72,7 +72,7 @@ class AccessGate:
         legacy = path == "apps" or path.startswith("apps/")
 
         try:
-            caller, plan = await run_in_threadpool(
+            caller, plan, project_path = await run_in_threadpool(
                 self.planner.decide, headers, method, path, body
             )
         except Queued as e:
@@ -118,6 +118,10 @@ class AccessGate:
         scope.setdefault("state", {})["caller"] = caller
 
         if plan is None:
+            if project_path is not None:
+                scope["path"] = PREFIX + project_path
+                scope["raw_path"] = scope["path"].encode()
+
             await self.app(scope, self._replay(body, receive), send)
 
             return
