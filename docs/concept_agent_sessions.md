@@ -64,9 +64,19 @@ The hook commands open a session when a coding agent starts and close it when th
 
 Put it in `.claude/settings.json` (shared) or `.claude/settings.local.json` (yours). `hook start` reads the hook's JSON on stdin, opens a session with provider `claude-code`, the checked-out branch, the issue number taken from a `<kind>/<issue>` branch and the model, and a title made from the issue and the branch; a second start for the same run opens nothing. `hook stop [--status done|cancelled|failed]` closes it as `done`. Use `SessionEnd` to close: `Stop` fires after every reply and would close the session after the first answer.
 
-The hooks install themselves. The Claude Code plugin ships them in its own `hooks/hooks.json`, so installing or updating the plugin turns them on without touching your settings. Without the plugin, the first CLI command run after a new version, while you are logged in, merges the two entries above into `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) and prints one line saying so. It adds only its own entries, keeps every other hook in place and in order, saves the previous file as `settings.json.ap-backup`, leaves a file that is not valid JSON alone, does nothing when the entries are already there, and never makes the command fail. The version it last ran for is kept in `~/.action-platform/agent-hooks.json`. Each hook has a 10-second timeout and exits 0 offline. Two hooks for the same run (plugin and settings) still open one session.
+The hooks install themselves. The Claude Code plugin ships them in its own `hooks/hooks.json`, so installing or updating the plugin turns them on without touching your settings. Without the plugin, the first CLI command run after a new version (other than `agent-sessions`, `mcp` and `logout`), while you are logged in and `~/.claude` (or `$CLAUDE_CONFIG_DIR`) exists, merges the two entries above into `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) and prints one line saying so. It adds only its own entries, keeps every other hook in place and in order, saves the previous file as `settings.json.ap-backup`, leaves a file that is not valid JSON alone, does nothing when the entries are already there, and never makes the command fail. The version it last ran for is kept in `~/.action-platform/agent-hooks.json`. Each hook has a 10-second timeout and exits 0 offline. Two hooks for the same run (plugin and settings) still open one session.
 
 To opt out, run `action-platform agent-sessions hook uninstall`: it removes only our entries and records the opt-out, so later upgrades add nothing and `hook start` opens no session, also from the plugin's hooks. `AP_NO_AGENT_HOOKS=1` does the same for as long as it is set. `hook install` adds them back and clears the opt-out; `hook status` shows whether they are installed, come with the plugin, or are opted out. The hooks send only what `hook start` and `hook stop` send above.
+
+## Clients without hooks
+
+The hooks are Claude Code's. Codex, Cursor, Gemini CLI and any other client open and close the session themselves, once per piece of work:
+
+1. At the start, `agent_sessions_create` (MCP) or `action-platform agent-sessions create --provider codex --title T [--issue n] [--branch b]`. Keep the id it answers.
+2. While working, pass the id as `session_id` to `branches_start`, `branches_commit`, `branches_push`, `branches_issue`, `pull_requests_open` and `pull_requests_merge`, or as `--session` (or `AP_SESSION_ID`) to `push`, `issue` and `merge` in the CLI. Without it a call still joins your newest open session on the app, so the id matters when you keep several sessions open on one app.
+3. At the end, `agent_sessions_close` or `action-platform agent-sessions close <id> --status done`.
+
+The MCP server's instructions tell an agent the same. A session opened by hand is joined whatever the hooks do, also when you opted out of them.
 
 ## Closing
 
