@@ -2,8 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadApp } from "@/features/projects/load";
-import { SecretForm } from "@/features/secrets";
-import { appSecrets } from "@/features/secrets/load";
+import { appScopeNames, appSecretRows, SecretForm, ServiceLoadError } from "@/features/services";
 
 export const dynamic = "force-dynamic";
 
@@ -15,16 +14,18 @@ export default async function EditSecretPage({ params }: { params: Promise<{ pro
 
   const { view } = loaded;
   const base = `/projects/${view.projectId}/apps/${view.appId}`;
-  const canWrite = !!view.can["secrets.write"];
-  const data = await appSecrets(view.projectId, view.appId, false);
-  const row = data.secrets.find((s) => s.id === decodeURIComponent(secret));
+  const [rows, scopes] = await Promise.all([appSecretRows(view.projectId, view.appId), appScopeNames(view.projectId, view.appId)]);
+
+  if (!rows.ok) return <ServiceLoadError message="The secret could not be loaded." />;
+
+  const row = rows.data.find((s) => s.id === decodeURIComponent(secret));
 
   if (!row) notFound();
 
   return (
     <div className="space-y-4">
-      <Link href={`${base}/services`} className="inline-flex items-center gap-1.5 text-[13px] text-secondary hover:text-foreground"><ArrowLeft className="size-3.5" strokeWidth={1.75} /> Services</Link>
-      <SecretForm projectId={view.projectId} appId={view.appId} base={base} scopes={data.scopes} secret={row} canWrite={canWrite} />
+      <Link href={`${base}/services/secrets`} className="inline-flex items-center gap-1.5 text-[13px] text-secondary hover:text-foreground"><ArrowLeft className="size-3.5" strokeWidth={1.75} /> Secrets</Link>
+      <SecretForm projectId={view.projectId} appId={view.appId} base={base} scopes={scopes} secret={row} canWrite={!!view.can["secrets.write"]} />
     </div>
   );
 }

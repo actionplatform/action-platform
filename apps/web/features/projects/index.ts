@@ -1,3 +1,4 @@
+export { AppContent, AppHeaderSlot } from "./app-chrome";
 export { AppHeader } from "./app-header";
 export { AppErrorState, NotInstalledBanner } from "./app-states";
 export { AppContextButton } from "./app-context-prompt";

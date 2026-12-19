@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe("SecretForm", () => {
-  it("creates a secret with its value and scopes, then returns to services", async () => {
+  it("creates a secret with its value and scopes, then returns to secrets", async () => {
     actions.writeSecret.mockResolvedValue({ ok: true, data: { ...row, id: "s2", name: "API_KEY", version: 1 } });
     render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev", "prod"]} canWrite />);
 
@@ -39,7 +39,7 @@ describe("SecretForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create secret" }));
 
     await waitFor(() => expect(actions.writeSecret).toHaveBeenCalledWith("p1", "a1", { id: null, name: "API_KEY", value: "s3cr3t", scopes: ["dev"] }));
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/b/services?saved=API_KEY&v=1"));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/b/services/secrets?saved=API_KEY&v=1"));
     expect(nav.refresh).toHaveBeenCalled();
   });
 
@@ -73,7 +73,7 @@ describe("SecretForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save new version" }));
 
     expect(await screen.findByText(/prod: retry from the secret/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to Services" })).toHaveAttribute("href", "/b/services");
+    expect(screen.getByRole("link", { name: "Back to Secrets" })).toHaveAttribute("href", "/b/services/secrets");
     expect(nav.push).not.toHaveBeenCalled();
   });
 

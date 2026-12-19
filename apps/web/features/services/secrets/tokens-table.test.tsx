@@ -3,13 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeTokenRow } from "@/lib/v1";
 import { TokensTable } from "./tokens-table";
 
+const query = vi.hoisted(() => ({ value: "" }));
 const issueToken = vi.fn();
 const revokeToken = vi.fn();
 vi.mock("./actions", () => ({
   issueToken: (...args: unknown[]) => issueToken(...args),
   revokeToken: (...args: unknown[]) => revokeToken(...args),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams(query.value) }));
 
 const token: RuntimeTokenRow = {
   id: "t1",
@@ -29,6 +30,7 @@ describe("TokensTable", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    query.value = "";
   });
 
   it("shows where a token was last used from", () => {
@@ -40,9 +42,9 @@ describe("TokensTable", () => {
 
   it("issues a token with expiry and networks and shows it once with the API URL", async () => {
     issueToken.mockResolvedValue({ ok: true, data: { ...token, id: "t2", token: "apsr_secret" } });
+    query.value = "new=1";
     render(<TokensTable projectId="p1" appId="a1" tokens={[]} scopes={["dev"]} canManage apiUrl="https://platform.example.com" />);
 
-    fireEvent.click(screen.getByRole("button", { name: /new token/i }));
     fireEvent.change(screen.getByLabelText(/^Expires in days/), { target: { value: "30" } });
     fireEvent.change(screen.getByLabelText(/^Allowed networks/), { target: { value: "10.0.0.0/8\n192.168.0.0/16" } });
     fireEvent.click(screen.getByRole("button", { name: "Issue token" }));
@@ -53,6 +55,12 @@ describe("TokensTable", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.queryByText(/apsr_secret/)).toBeNull();
+  });
+
+  it("opens no dialog unless the header asked for a new token", () => {
+    render(<TokensTable projectId="p1" appId="a1" tokens={[]} scopes={["dev"]} canManage apiUrl="https://platform.example.com" />);
+
+    expect(screen.queryByRole("button", { name: "Issue token" })).toBeNull();
   });
 
   it("revokes a token after confirming", async () => {
