@@ -2,11 +2,12 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local import git
 from action_platform.core.flow.local.repository import Repository
-from action_platform.core.flow.workflow import Branch
+from action_platform.core.flow.workflow import Branch, branch_name
 from action_platform.core.wiring import wired
-from app.core.errors import Conflict, Invalid, NotFound
+from app.core.errors import Conflict, Invalid, NotFound, ServiceError, Upstream
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import (
@@ -26,6 +27,12 @@ from app.services.workspace.snapshot import SnapshotService
 log = logging.getLogger(__name__)
 
 
+def _reason(error: Exception) -> str:
+    stderr = getattr(error, "stderr", None)
+
+    return (stderr.strip() if isinstance(stderr, str) else "") or str(error)
+
+
 class FlowService:
     def __init__(self, registry: Registry, configs: ConfigStore | None = None) -> None:
         self.registry = registry
@@ -39,18 +46,34 @@ class FlowService:
             yield Repository(root)
 
     def start_branch(self, id: str, body: StartBranchRequest) -> dict:
-        """A git-flow branch started from the latest base on a clean clone; pending edits stay pending and are written on top of the new branch."""
-        with (
-            auth.git_auth(body.credentials),
-            self._repo(id, ensure=False, drafts=False) as repo,
-        ):
-            flow = wired.gitflow(repo)
-            planned = flow.plan_branch(body.kind, body.code, body.slug)
+        """A git-flow branch started from the latest base on a clean clone; pending edits stay pending and are written on top of the new branch. A failure once the branch is on the host answers the branch with a warning; one before it says nothing was pushed."""
+        with auth.git_auth(body.credentials):
+            name = branch_name(body.kind, body.code, body.slug)
+            planned: list[Branch] = []
 
-            if repo.remote_branch_exists(planned.name):
-                branch = Branch(name=planned.name, base=planned.base, pushed=True)
-            else:
-                branch = flow.start(body.kind, body.code, body.slug, push=True)
+            try:
+                branch = self._start(id, body, planned)
+            except ServiceError:
+                raise
+            except Exception as e:
+                if not self._on_host(id, name):
+                    if isinstance(e, ActionPlatformError):
+                        raise
+
+                    raise Upstream(
+                        f"branch {name} was not created on the host, nothing was pushed: {_reason(e)}"
+                    ) from e
+
+                log.warning("branch %s of %s was pushed, then failed: %s", name, id, e)
+                failed = f"branch {name} exists on the host, but starting it failed after the push: {_reason(e)}"
+                recorded = self._record(id, name)
+
+                return {
+                    "branch": name,
+                    "base": planned[0].base if planned else "",
+                    "pushed": True,
+                    "warning": f"{failed}; {recorded}" if recorded else failed,
+                }
 
         result = {"branch": branch.name, "base": branch.base, "pushed": True}
         warning = self._record(id, branch.name)
@@ -59,6 +82,27 @@ class FlowService:
             result["warning"] = warning
 
         return result
+
+    def _start(
+        self, id: str, body: StartBranchRequest, planned: list[Branch]
+    ) -> Branch:
+        with self._repo(id, ensure=False, drafts=False) as repo:
+            flow = wired.gitflow(repo)
+            plan = flow.plan_branch(body.kind, body.code, body.slug)
+            planned.append(plan)
+
+            if repo.remote_branch_exists(plan.name):
+                return Branch(name=plan.name, base=plan.base, pushed=True)
+
+            return flow.start(body.kind, body.code, body.slug, push=True)
+
+    def _on_host(self, id: str, name: str) -> bool:
+        try:
+            return name in host_refs(self.registry.get(id).url, auth.current()).branches
+        except Exception:
+            log.warning("could not list the branches of %s", id, exc_info=True)
+
+            return False
 
     def _record(self, id: str, branch: str) -> str | None:
         """Point the app at `branch` and refresh its snapshot; a failure here must not hide a branch that already exists on the host."""

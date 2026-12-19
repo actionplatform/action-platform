@@ -226,7 +226,7 @@ Issues, branches, commits, pull requests, merge, branch protection, the agent se
 | `branches_protection` | Whether the app's code host enforces git-flow: `enforce` (and whether the app or the organization default decides), and per rule — direct push, force push, d... | no |  |
 | `branches_prune` | Delete the branches a merged pull request left behind: the pull request is merged and the branch tip is its head (or only platform bump commits). Never the d... | yes | `app.flow` |
 | `branches_push` | Push the local checkout's current branch through the platform: for commits made on this machine, such as a regenerated lockfile. | yes | `app.flow` |
-| `branches_start` | Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it. Needs app.flow. | yes | `app.flow` |
+| `branches_start` | Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it. A failure after the push still answe... | yes | `app.flow` |
 | `branches_sync` | Bring the stable branch (main/master) back into develop; only that direction. | yes | `app.release` |
 | `events_poll` | The recent events of the organization on what the token reaches, oldest first: agent sessions created, updated and closed, and pull request, CI run, deployme... | no |  |
 | `protection_default` | Whether the organization enforces git-flow on the code host of every app that sets nothing of its own: `enforce` true means an app, new or imported, reports... | no |  |
