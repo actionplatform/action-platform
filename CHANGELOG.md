@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.106.0 — 2026-12-19
+
+### Features
+- **api:** count what each enabled service keeps (#2440) (#2442)
+- **api:** close idle agent sessions as done after 10 minutes (#2439)
+
+### Bug Fixes
+- **deploy:** refuse a deploy whose target cannot receive the workload environment (#2457) (#2458)
+- **api:** skip release writes when nothing changed (#2448)
+- **deps:** relax the click floor so the all-plugins API image builds (#2435)
+
+### Chores
+- **deploy:** pin ap-build v0.6.0 in the api image (#2454) (#2455)
+- **api:** lock apx-aws 1.1.5 (#2445) (#2446)
+
 ## v0.105.0 — 2026-12-19
 
 ### Features
